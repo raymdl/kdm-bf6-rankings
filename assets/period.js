@@ -1,5 +1,5 @@
-import { shiftDate, ratio } from "./counter-math.js?v=20261111-kills-mark";
-import { isSeasonRangeKey, seasonForRangeKey, seasonTargets } from "./seasons.js?v=20261111-kills-mark";
+import { shiftDate, ratio } from "./counter-math.js?v=20261203-accuracy-bot-kills";
+import { isSeasonRangeKey, seasonForRangeKey, seasonTargets } from "./seasons.js?v=20261203-accuracy-bot-kills";
 
 /* KDM BF6 Rankings — pure Period calculation engine over data/counters.json.
    DOM-free and side-effect-free so it runs identically in the browser and in
@@ -81,6 +81,12 @@ export const PERIOD_STAT_DEFS = {
     derive: (d) =>
       Number.isFinite(d.weaponHeadshotWeighted) ? ratio(d.weaponHeadshotWeighted * 100, d.weaponKills) : null
   },
+  // Hits over shots across the window. Guard the numerator like HS% above.
+  accuracy: {
+    rate: true,
+    requires: ["shotsHit", "shotsFired"],
+    derive: (d) => (Number.isFinite(d.shotsHit) ? ratio(d.shotsHit * 100, d.shotsFired) : null)
+  },
   timePlayedHours: {
     rate: false,
     requires: ["activeSeconds"],
@@ -89,7 +95,14 @@ export const PERIOD_STAT_DEFS = {
   objectiveCaptures: { rate: false, requires: ["objectiveCaptures"], derive: (d) => d.objectiveCaptures },
   multiKills: { rate: false, requires: ["multiKills"], derive: (d) => d.multiKills },
   defibKills: { rate: false, requires: ["defibKills"], derive: (d) => d.defibKills },
-  meleeKills: { rate: false, requires: ["meleeKills"], derive: (d) => d.meleeKills }
+  meleeKills: { rate: false, requires: ["meleeKills"], derive: (d) => d.meleeKills },
+  // All kills minus player kills; a negative delta means mismatched counters.
+  botKills: {
+    rate: false,
+    requires: ["kills", "playerKills"],
+    derive: (d) =>
+      Number.isFinite(d.kills) && Number.isFinite(d.playerKills) && d.kills >= d.playerKills ? d.kills - d.playerKills : null
+  }
 };
 
 // Counter keys actually present in an artifact, unioned across members (a
