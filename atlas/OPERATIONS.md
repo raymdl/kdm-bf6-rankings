@@ -54,7 +54,7 @@ The launcher requests a graceful exit through `data/bot-restart-requested`. The 
 ```mermaid
 flowchart LR
   CLOCK["SRC · Local timezone-aware<br/>configured occurrence schedules"]
-  TICK["RUN · Sole five-minute<br/>BF6_RECONCILE_CRON dispatcher"]
+  TICK["RUN · Sole five-minute<br/>aligned-timer dispatcher"]
   DUE["RUN · Due / already-covered checks<br/>persisted completion and claims"]
   BF["RUN · Serialized BF6 refresh chain"]
   KOV["RUN · KovaaK update"]
@@ -68,15 +68,15 @@ flowchart LR
   SAVE --> DUE
 ```
 
-The bot has one cron job, the five-minute reconcile tick (minute `:02`, `:07`, and so on). The other cron expressions only define when work is due. Each tick runs any due occurrence that has not been completed, so a late tick recovers a missed run.
+The bot has one scheduled tick, the five-minute reconcile tick: a self-rescheduling monotonic timer aligned to wall-clock minutes `:02`, `:07`, and so on (`nextAlignedTickDelayMs` in `src/schedule-catchup.js`), not a cron job. The cron expressions only define when work is due. Each tick runs any due occurrence that has not been completed, so a late tick recovers a missed run.
 
 | Work | Schedule |
 |---|---|
-| BF6 refresh | 09:00, 13:00, 16:00, then hourly 19:00–01:00 `America/New_York` |
-| End-of-day snapshot | 23:45 `America/Los_Angeles`, 15 minutes before the tracker day closes |
+| BF6 refresh | Every hour on the hour `America/New_York` (09:00 is the daily update); the 03:00 slot runs as the end-of-day snapshot |
+| End-of-day snapshot | 00:00 `America/Los_Angeles` (3 AM Eastern), filed under the tracker day that just closed |
 | KovaaK | 09:21 `America/New_York` |
 
-Named time zones handle daylight-saving changes. The watchdog task and the reconcile tick are independent: the watchdog keeps the process running; the tick decides refresh work. A running process or a heartbeat does not show that refreshes succeed.
+Named time zones handle daylight-saving changes for due times. The tick itself never sees them: minute alignment is timezone-independent, so the timer fires through both transitions. node-cron was removed on 2026-11-01 after its timezone walker skipped the repeated 1 AM hour at the November fall-back and no tick fired between 1:00 and 1:59 AM EST that night. The heartbeat runs on its own interval timer rather than the tick, and each tick also touches `data/bot-alive` so the launcher can restart a bot whose tick has stopped. The watchdog task and the reconcile tick are independent: the watchdog keeps the process running; the tick decides refresh work. A running process or a heartbeat does not show that refreshes succeed.
 
 Each scheduled run is filed under the tracker day of its slot. A run that starts more than an hour late, after that day has closed, is filed under the day it ran in instead, so it cannot add the next day's play to the closed day.
 
