@@ -612,3 +612,34 @@ test("A finished season ends on its last day and clamps to tracked history", () 
   assert.equal(resolveRange(data, "season-6").reason, "unknown_season");
   assert.equal(resolveRange(data, "season-5").endDate, "2026-10-23");
 });
+
+// GameTools counted the Mk 1 Mod 0's kills for days before listing the weapon,
+// so its other stats arrive as career totals on the day it is listed (index 3).
+test("stats that arrive after a weapon's kills are not counted as earned that day", () => {
+  const dates = ["2026-12-07", "2026-12-08", "2026-12-17", "2026-12-20", "2026-12-27"];
+  const observed = [0, 1, 2, 3, 4];
+  const entry = {
+    kills: [1, 36, 2, 304, 3, 314, 4, 334],
+    headshotKills: [3, 74, 4, 79],
+    shotsHit: [3, 1030, 4, 1095],
+    shotsFired: [3, 5560, 4, 5900],
+    accuracy: [3, 18.5, 4, 18.6],
+    timeEquipped: [3, 19200, 4, 20400],
+    spawns: [3, 130, 4, 138]
+  };
+  const stats = (from, to) => equipmentPeriodStats(entry, "weapons", from, to, dates, observed);
+
+  const spanning = stats(2, 4);
+  assert.equal(spanning.kills, 30, "kills keep the whole window");
+  assert.equal(spanning.timeSeconds, 1200);
+  assert.equal(spanning.hsPercent, 25, "5 headshots over the 20 kills of the same span");
+  assert.equal(spanning.fields.timeEquipped.startDate, "2026-12-20");
+
+  const beforeListed = stats(1, 3);
+  assert.equal(beforeListed.kills, 278);
+  assert.equal(beforeListed.hsPercent, null);
+  assert.equal(beforeListed.timeSeconds, null);
+
+  assert.equal(stats(0, 4).timeSeconds, 20400, "a window from before the first kill starts from a true zero");
+  assert.equal(stats(0, 2).timeSeconds, null, "and is unknown when it ends before the stats arrive");
+});

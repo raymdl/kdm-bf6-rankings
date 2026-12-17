@@ -1,4 +1,4 @@
-import { ratio } from "./counter-math.js?v=20261203-accuracy-bot-kills";
+import { ratio } from "./counter-math.js?v=20261217-late-weapon-stats";
 
 /* Sparse equipment counters shared by the profile and equipment leaderboard.
    A missing snapshot is different from an unchanged value: callers need that
@@ -163,6 +163,29 @@ export function equipmentPeriodStartIndex(
   return { index: firstObservedFrom(observedIndexes, Math.max(startIndex, floor)), tracking };
 }
 
+// A weapon GameTools counts but does not list has derived kills and nothing
+// else until it is listed (the Mk 1 Mod 0, from 2026-12-08). Its other stats
+// then arrive as career totals on one date. This is that date's index, or -1
+// for an ordinary weapon. Kills from before time and shots were recorded at all
+// do not count: they are covered by the tracking starts above.
+function lateStatsIndex(entry, category, dates, fieldTrackingStarts) {
+  if (category !== "weapons" || !Array.isArray(entry?.kills) || !entry.kills.length) return -1;
+  const recorded = trackingFloorIndex(trackingStartIndex(category, "timeEquipped", dates, fieldTrackingStarts), dates);
+  if (recorded < 0 || entry.kills[0] < recorded) return -1;
+  const firsts = EQUIPMENT_FIELDS.weapons
+    .filter((field) => field !== "kills" && entry[field]?.length)
+    .map((field) => entry[field][0]);
+  const first = firsts.length ? Math.min(...firsts) : -1;
+  return first > entry.kills[0] ? first : -1;
+}
+
+// Whether a field is unknown on a date because only the kills existed then.
+// With no kills yet, the weapon was unused and zero is a real reading.
+function beforeLateStats(entry, field, category, dateIndex, observedIndexes, dates, fieldTrackingStarts) {
+  return field !== "kills" && dateIndex < lateStatsIndex(entry, category, dates, fieldTrackingStarts) &&
+    readEquipmentField(entry, "kills", dateIndex, observedIndexes).value > 0;
+}
+
 export function equipmentPeriodDelta(
   entry,
   field,
@@ -173,7 +196,7 @@ export function equipmentPeriodDelta(
   fieldTrackingStarts = null,
   category = "weapons"
 ) {
-  const { index: effectiveStart, tracking } = equipmentPeriodStartIndex(
+  let { index: effectiveStart, tracking } = equipmentPeriodStartIndex(
     field,
     startIndex,
     dates,
@@ -181,6 +204,13 @@ export function equipmentPeriodDelta(
     fieldTrackingStarts,
     category
   );
+  if ([effectiveStart, endIndex].some((index) => beforeLateStats(entry, field, category, index, observedIndexes, dates, fieldTrackingStarts))) {
+    const late = lateStatsIndex(entry, category, dates, fieldTrackingStarts);
+    tracking = { date: dates?.[late] ?? null, index: late };
+    // A window that opens before the weapon's first kill starts from a true
+    // zero, so it keeps its start unless it also ends before the stats arrive.
+    effectiveStart = endIndex < late ? -1 : firstObservedFrom(observedIndexes, late);
+  }
   // Nothing left of the window once it is clamped: the field started after it,
   // or this member has no observation inside it.
   if (effectiveStart < 0 || effectiveStart >= endIndex) {
@@ -281,6 +311,9 @@ function equipmentCareerField(entry, category, field, latestIndex, dates, observ
   const latestDate = dates?.[latestIndex];
   if (tracking.date && latestDate && latestDate < tracking.date) {
     return { value: null, known: false, reason: "tracking_not_started", trackingStartDate: tracking.date };
+  }
+  if (beforeLateStats(entry, field, category, latestIndex, observedIndexes, dates, fieldTrackingStarts)) {
+    return { value: null, known: false, reason: "tracking_not_started", trackingStartDate: dates?.[lateStatsIndex(entry, category, dates, fieldTrackingStarts)] ?? null };
   }
   return value;
 }
