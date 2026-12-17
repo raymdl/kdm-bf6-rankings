@@ -1,4 +1,4 @@
-import { renderActivityView } from "./activity-view.js?v=20261203-accuracy-bot-kills";
+import { renderActivityView } from "./activity-view.js?v=20261217-late-weapon-stats";
 
 /* KDM BF6 Rankings — static SPA reading the generated JSON published by the
    kdm-discord-bot daily update. No build step; Chart.js from CDN.
@@ -7,9 +7,9 @@ import { renderActivityView } from "./activity-view.js?v=20261203-accuracy-bot-k
    literal path, so the app does not care whether they come from R2 or from this
    repository. */
 
-import { checkForNewRelease, dataAge, dataFetchOptions, dataSourceStatus, dataUrl, initDataSource } from "./data-source.js?v=20261203-accuracy-bot-kills";
+import { checkForNewRelease, dataAge, dataFetchOptions, dataSourceStatus, dataUrl, initDataSource } from "./data-source.js?v=20261217-late-weapon-stats";
 
-import { effectivenessDefinitions } from "./effectiveness.js?v=20261203-accuracy-bot-kills";
+import { effectivenessDefinitions } from "./effectiveness.js?v=20261217-late-weapon-stats";
 import {
   memberDailySeries,
   memberLatestCounters,
@@ -21,7 +21,7 @@ import {
   periodUnsupportedReason,
   resolveRange,
   validCounters
-} from "./period.js?v=20261203-accuracy-bot-kills";
+} from "./period.js?v=20261217-late-weapon-stats";
 import {
   CUSTOM_RANGE_RE,
   DEFAULT_RANGE,
@@ -35,9 +35,9 @@ import {
   resolveCareerWindow,
   validateCustomRange,
   viewRangeParams as serializedViewRangeParams
-} from "./view-state.js?v=20261203-accuracy-bot-kills";
-import { pairwiseOvertakeFlags } from "./overtakes.js?v=20261203-accuracy-bot-kills";
-import { isSeasonRangeKey, menuSeasons } from "./seasons.js?v=20261203-accuracy-bot-kills";
+} from "./view-state.js?v=20261217-late-weapon-stats";
+import { pairwiseOvertakeFlags } from "./overtakes.js?v=20261217-late-weapon-stats";
+import { isSeasonRangeKey, menuSeasons } from "./seasons.js?v=20261217-late-weapon-stats";
 import {
   EQUIPMENT_FIELDS,
   MIN_RANKED_SPAWNS,
@@ -49,7 +49,7 @@ import {
   validEquipmentArtifact,
   validEquipmentCatalogue,
   validEquipmentMemberFile
-} from "./equipment.js?v=20261203-accuracy-bot-kills";
+} from "./equipment.js?v=20261217-late-weapon-stats";
 
 const app = document.getElementById("app");
 const skipLink = document.querySelector(".skip-link");

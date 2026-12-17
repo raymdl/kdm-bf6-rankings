@@ -1,5 +1,5 @@
-import { shiftDate } from "./counter-math.js?v=20261203-accuracy-bot-kills";
-import { isSeasonRangeKey, seasonForRangeKey, seasonTargets } from "./seasons.js?v=20261203-accuracy-bot-kills";
+import { shiftDate } from "./counter-math.js?v=20261217-late-weapon-stats";
+import { isSeasonRangeKey, seasonForRangeKey, seasonTargets } from "./seasons.js?v=20261217-late-weapon-stats";
 
 export const RANGE_OPTIONS = [
   { key: "today", label: "Today" },
