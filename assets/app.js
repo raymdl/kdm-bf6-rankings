@@ -2615,17 +2615,17 @@ function botKillsFootnoteHtml(labels) {
 
 const EQUIPMENT_METRIC_LABELS = {
   kills: "Kills*",
-  accuracy: "Accuracy",
+  accuracy: "Accuracy*",
   hsPercent: "Headshot %*",
   timeEquipped: "Time Played",
   timeIn: "Time Played",
-  shotsHit: "Accuracy",
+  shotsHit: "Accuracy*",
   headshotKills: "Headshot %*",
   kpm: "Kills/Min*",
   killsPerSpawn: "Kills/Spawn*",
   spawns: "Kills/Spawn*",
-  vehiclesDestroyed: "Vehicles Destroyed",
-  vehiclesDestroyedWith: "Vehicles Destroyed",
+  vehiclesDestroyed: "Vehicles Destroyed*",
+  vehiclesDestroyedWith: "Vehicles Destroyed*",
   assists: "Assists*",
   roadKills: "Roadkills*"
 };
