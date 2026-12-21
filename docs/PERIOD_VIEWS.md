@@ -14,7 +14,7 @@ Semantics worth knowing:
 - In **Period**, **All Time** means all *tracked* history (daily counters start 2026-07-10), not lifetime — each member ranks from their own first tracked snapshot, and late joiners carry a `tracked since <date>` badge.
 - Rate stats (K/D, KPM, Score/Min, HS%) need **15 active minutes per calendar day in the resolved window** to rank (45 minutes for three days, 450 for 30 days); under-threshold rows remain visible as unranked "low time" entries. Count stats have no threshold.
 - Player Rank is a progression stat with no Period form and always shows Career values with a notice.
-- A member whose upstream counters went backwards in the range (reset/correction) is excluded with a note instead of showing negative stats; a ◷ marker means one endpoint was carried from that member's most recent earlier snapshot.
+- A member whose upstream counters went backwards in the range (reset/correction) is excluded with a note instead of showing negative stats. The headshot counter is built from percentages rounded to two decimals, so a drop of up to 0.01% of the member's weapon kills counts as no change, not a reset; a ◷ marker means one endpoint was carried from that member's most recent earlier snapshot.
 - State lives entirely in the URL (`?view=…&range=…`): a copied link reproduces the chosen filters and route; it resolves the current release, so it does not preserve old numeric results, and a clean URL always opens Career.
 
 ### When the bot changes counter formulas

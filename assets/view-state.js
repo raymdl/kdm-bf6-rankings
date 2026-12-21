@@ -1,5 +1,5 @@
-import { shiftDate } from "./counter-math.js?v=20261217-late-weapon-stats";
-import { isSeasonRangeKey, seasonForRangeKey, seasonTargets } from "./seasons.js?v=20261217-late-weapon-stats";
+import { shiftDate } from "./counter-math.js?v=20261221-headshot-rounding";
+import { isSeasonRangeKey, seasonForRangeKey, seasonTargets } from "./seasons.js?v=20261221-headshot-rounding";
 
 export const RANGE_OPTIONS = [
   { key: "today", label: "Today" },

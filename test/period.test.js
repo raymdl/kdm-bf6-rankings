@@ -281,6 +281,27 @@ test("negative counter deltas invalidate the member window with a machine-readab
   assert.equal(stat.reason, "negative_delta");
 });
 
+test("a rounding-sized headshot drop does not invalidate the member window", () => {
+  const build = (headshots, weaponKills) => {
+    const c = counters({
+      dates: ["2026-07-10", "2026-07-11"],
+      members: { p: member("P", [[1000, 20928, 500, 90000, 5000], [1014, 20942, 510, 93600, 6000]]) }
+    });
+    c.members.p.values.weaponKills = weaponKills;
+    c.members.p.values.weaponHeadshotWeighted = headshots;
+    return c;
+  };
+  const stat = (c, key) => memberPeriodStat(c, "p", key, resolveRange(c, "all"));
+
+  const rounded = build([2613.2454, 2612.6378], [20928, 20942]);
+  assert.equal(stat(rounded, "kills").value, 14);
+  assert.equal(stat(rounded, "headshotPercent").value, 0);
+
+  // Beyond what rounding can explain, or with weapon kills falling too: a reset.
+  assert.equal(stat(build([2613.2454, 2602], [20928, 20942]), "kills").reason, "negative_delta");
+  assert.equal(stat(build([2613.2454, 2612.6378], [20928, 20900]), "kills").reason, "negative_delta");
+});
+
 test("player rank is career-only", () => {
   assert.equal(periodSupported("playerRank"), false);
   const stat = memberPeriodStat(fixture(), "steady", "playerRank", resolveRange(fixture(), "7d"));

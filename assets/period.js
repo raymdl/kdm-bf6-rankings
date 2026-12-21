@@ -1,5 +1,5 @@
-import { shiftDate, ratio } from "./counter-math.js?v=20261217-late-weapon-stats";
-import { isSeasonRangeKey, seasonForRangeKey, seasonTargets } from "./seasons.js?v=20261217-late-weapon-stats";
+import { shiftDate, ratio } from "./counter-math.js?v=20261221-headshot-rounding";
+import { isSeasonRangeKey, seasonForRangeKey, seasonTargets } from "./seasons.js?v=20261221-headshot-rounding";
 
 /* KDM BF6 Rankings — pure Period calculation engine over data/counters.json.
    DOM-free and side-effect-free so it runs identically in the browser and in
@@ -310,6 +310,16 @@ export function memberFirstObservedIndex(counters, discordId) {
   return first;
 }
 
+// The headshot counter is not a true count: the bot derives it from GameTools'
+// per-weapon percentages, which are rounded to two decimals. Each endpoint can
+// be off by 0.005% of weapon kills, so it can slip back slightly on a day with
+// few headshots. A larger drop is a real reset.
+function isHeadshotRounding(key, drop, values, endIndex) {
+  if (key !== "weaponHeadshotWeighted") return false;
+  const kills = endpointValue(values.weaponKills ?? [], endIndex);
+  return kills !== null && drop <= kills.value * 0.0001;
+}
+
 // Counter deltas for one member across a window. Result:
 //   { deltas, activeSeconds, startCarried, endCarried, trackedSinceIndex }
 // or { invalid: true, reason } — reasons: "no_data", "negative_delta" (with
@@ -337,10 +347,10 @@ export function memberPeriodDeltas(counters, discordId, window) {
       deltas[key] = null;
       continue;
     }
-    if (end.value < start.value) {
+    if (end.value < start.value && !isHeadshotRounding(key, start.value - end.value, values, window.endIndex)) {
       return { invalid: true, reason: "negative_delta", counter: key };
     }
-    deltas[key] = end.value - start.value;
+    deltas[key] = Math.max(0, end.value - start.value);
     startCarried = startCarried || start.carried;
     endCarried = endCarried || end.carried;
     any = true;
