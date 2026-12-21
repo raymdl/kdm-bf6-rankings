@@ -1,4 +1,4 @@
-import { renderActivityView } from "./activity-view.js?v=20261221-headshot-rounding";
+import { renderActivityView } from "./activity-view.js?v=20261221-keyboard-phone";
 
 /* KDM BF6 Rankings — static SPA reading the generated JSON published by the
    kdm-discord-bot daily update. No build step; Chart.js from CDN.
@@ -7,9 +7,9 @@ import { renderActivityView } from "./activity-view.js?v=20261221-headshot-round
    literal path, so the app does not care whether they come from R2 or from this
    repository. */
 
-import { checkForNewRelease, dataAge, dataFetchOptions, dataSourceStatus, dataUrl, initDataSource } from "./data-source.js?v=20261221-headshot-rounding";
+import { checkForNewRelease, dataAge, dataFetchOptions, dataSourceStatus, dataUrl, initDataSource } from "./data-source.js?v=20261221-keyboard-phone";
 
-import { effectivenessDefinitions } from "./effectiveness.js?v=20261221-headshot-rounding";
+import { effectivenessDefinitions } from "./effectiveness.js?v=20261221-keyboard-phone";
 import {
   memberDailySeries,
   memberLatestCounters,
@@ -21,7 +21,7 @@ import {
   periodUnsupportedReason,
   resolveRange,
   validCounters
-} from "./period.js?v=20261221-headshot-rounding";
+} from "./period.js?v=20261221-keyboard-phone";
 import {
   CUSTOM_RANGE_RE,
   DEFAULT_RANGE,
@@ -35,9 +35,9 @@ import {
   resolveCareerWindow,
   validateCustomRange,
   viewRangeParams as serializedViewRangeParams
-} from "./view-state.js?v=20261221-headshot-rounding";
-import { pairwiseOvertakeFlags } from "./overtakes.js?v=20261221-headshot-rounding";
-import { isSeasonRangeKey, menuSeasons } from "./seasons.js?v=20261221-headshot-rounding";
+} from "./view-state.js?v=20261221-keyboard-phone";
+import { pairwiseOvertakeFlags } from "./overtakes.js?v=20261221-keyboard-phone";
+import { isSeasonRangeKey, menuSeasons } from "./seasons.js?v=20261221-keyboard-phone";
 import {
   EQUIPMENT_FIELDS,
   MIN_RANKED_SPAWNS,
@@ -49,7 +49,7 @@ import {
   validEquipmentArtifact,
   validEquipmentCatalogue,
   validEquipmentMemberFile
-} from "./equipment.js?v=20261221-headshot-rounding";
+} from "./equipment.js?v=20261221-keyboard-phone";
 
 const app = document.getElementById("app");
 const skipLink = document.querySelector(".skip-link");
@@ -363,6 +363,61 @@ function replaceHashAndRender(hash, { preserveScroll = true } = {}) {
   Promise.resolve(render()).then(() => {
     if (preserveScroll) window.scrollTo(0, scrollY);
   });
+}
+
+/* ---------- keyboard focus ----------
+   Re-rendering replaces the control that was just used. captureFocus() runs
+   right before the markup is replaced and restoreFocus() right after, so focus
+   the user has moved elsewhere while data loaded is never pulled back. */
+
+function focusSelector(element) {
+  if (element.id) return `#${CSS.escape(element.id)}`;
+  const tag = element.localName;
+  if (tag === "summary") {
+    const panelId = element.parentElement.id;
+    return panelId ? `#${CSS.escape(panelId)} > summary` : "details:not([id]) > summary";
+  }
+  const names = element.getAttributeNames().filter((name) => name.startsWith("data-") && name !== "data-href");
+  if (names.length === 0 && element.hasAttribute("href")) names.push("href");
+  if (names.length > 0) {
+    return tag + names.map((name) => `[${name}="${CSS.escape(element.getAttribute(name))}"]`).join("");
+  }
+  return element.classList.length > 0 ? `${tag}.${CSS.escape(element.classList[0])}` : null;
+}
+
+// Where focus goes when the control itself is gone or disabled afterwards.
+function focusFallbacks(element) {
+  if (element.closest(".season-menu-anchor")) return ["[data-season-toggle]"];
+  if (element.closest(".range-calendar-anchor")) {
+    const nearby = element.matches(".calendar-day") ? [".calendar-day", '[data-month-shift="1"]']
+      : element.matches(".calendar-month-nav") ? [".calendar-month-nav"] : [];
+    return [...nearby, '[data-range="custom"]'];
+  }
+  if (element.closest(".compare-player-actions")) return [".compare-player-actions button"];
+  return [];
+}
+
+function captureFocus() {
+  const element = document.activeElement;
+  if (!element || element === app || !app.contains(element)) return null;
+  const selector = focusSelector(element);
+  if (!selector) return null;
+  // The same link or route button can appear twice, so keep which one it was.
+  const index = [...app.querySelectorAll(selector)].indexOf(element);
+  return { selector, index, fallbacks: focusFallbacks(element) };
+}
+
+function restoreFocus(saved) {
+  if (!saved) return;
+  const candidates = [
+    [...app.querySelectorAll(saved.selector)][saved.index],
+    ...saved.fallbacks.flatMap((selector) => [...app.querySelectorAll(selector)])
+  ];
+  for (const candidate of candidates) {
+    // Focusing a disabled or hidden control does nothing, so try the next one.
+    candidate?.focus({ preventScroll: true });
+    if (candidate && document.activeElement === candidate) return;
+  }
 }
 
 function shareButtonHtml() {
@@ -1077,7 +1132,7 @@ function rankingControlsHtml(statKey, category = "combat", selectedId = null, me
     : equipmentMetricFields(category).map((key) => routeButton(EQUIPMENT_METRIC_LABELS[key], hashRoute("board/equipment", { equipment: selectedId, metric: key, ...viewRangeParams() }), key === metric)).join("");
   return `<div class="ranking-controls">
     <div class="ranking-categories" role="group" aria-label="Statistics category">${[["combat", "Soldier"], ["weapons", "Weapons"], ["vehicles", "Vehicles"]].map(([key, label]) => `<button type="button" data-ranking-category="${key}" aria-pressed="${category === key}">${label}</button>`).join("")}</div>
-    <div class="ranking-options" role="group" aria-label="Statistic">${stats}</div>
+    ${category === "combat" ? statSelectHtml(statKey) : ""}<div class="ranking-options" role="group" aria-label="Statistic">${stats}</div>
     ${groups.length ? `<div class="ranking-equipment">
       <div class="ranking-group-tabs" role="group" aria-label="${category === "weapons" ? "Weapon class" : "Vehicle type"}">${allTab}${groups.map((group, index) => groupTab(group, index)).join("")}</div>
       ${groups.map((group, index) => `<div class="ranking-options ranking-items" data-ranking-items="${index}" role="group" aria-label="${esc(group.label)}"${group === selectedGroup ? "" : " hidden"}>${groupAllButton(group)}${group.items.map((id) => routeButton(equipmentDisplayName(category, id), hashRoute("board/equipment", { equipment: id, metric, ...viewRangeParams() }), id === selectedId, category === "vehicles" ? vehicleClassTitle(id) : "")).join("")}</div>`).join("")}
@@ -1086,6 +1141,7 @@ function rankingControlsHtml(statKey, category = "combat", selectedId = null, me
   </div>`;
 }
 function wireRankingControls() {
+  wireStatSelect();
   for (const button of app.querySelectorAll("[data-ranking-route]")) {
     button.addEventListener("click", () => replaceHashAndRender(button.dataset.rankingRoute));
   }
@@ -1097,7 +1153,7 @@ function wireRankingControls() {
   }
   for (const button of app.querySelectorAll("[data-ranking-category]")) {
     button.addEventListener("click", async () => {
-      if (button.getAttribute("aria-pressed") === "true") return;
+      if (button.getAttribute("aria-pressed") === "true" || button.getAttribute("aria-disabled") === "true") return;
       const category = button.dataset.rankingCategory;
       if (category === "combat") {
         replaceHashAndRender(hashRoute(`board/${state.meta.stats[0].key}`, viewRangeParams()));
@@ -1105,7 +1161,8 @@ function wireRankingControls() {
       }
       const hash = location.hash;
       const status = app.querySelector(".ranking-control-status");
-      button.disabled = true;
+      // Not `disabled`: that would drop keyboard focus while the data loads.
+      button.setAttribute("aria-disabled", "true");
       status.textContent = "Loading equipment…";
       try {
         await loadEquipmentData();
@@ -1117,14 +1174,28 @@ function wireRankingControls() {
       } catch {
         status.textContent = "Could not load equipment. Try again.";
       } finally {
-        button.disabled = false;
+        button.removeAttribute("aria-disabled");
       }
     });
   }
 }
 
+// Phones show this in place of the button list that must directly follow it (see
+// .stat-select in style.css). Picking an option presses the matching button.
+function statSelectHtml(activeKey) {
+  return `<label class="stat-select">Statistic<select data-stat-select>${state.meta.stats
+    .map((stat) => `<option value="${esc(stat.key)}"${stat.key === activeKey ? " selected" : ""}>${esc(stat.title)}</option>`)
+    .join("")}</select></label>`;
+}
+
+function wireStatSelect() {
+  app.querySelector("[data-stat-select]")?.addEventListener("change", ({ target }) => {
+    target.closest(".stat-select").nextElementSibling.children[target.selectedIndex].click();
+  });
+}
+
 function statTabsHtml(activeKey, hrefFor) {
-  return `<div class="stat-tabs">${state.meta.stats
+  return `${statSelectHtml(activeKey)}<div class="stat-tabs">${state.meta.stats
     .map(
       (stat) =>
         `<button class="${stat.key === activeKey ? "active" : ""}" data-stat="${stat.key}" aria-pressed="${stat.key === activeKey}" data-href="${hrefFor ? hrefFor(stat.key) : ""}">${esc(stat.title)}</button>`
@@ -2356,11 +2427,11 @@ function renderPlayer(discordId, statKey, params) {
   const periodSummaryCard = (candidate) => {
     if (!statHasPeriodForm(candidate.key)) {
       const career = member ? member.stats[candidate.key] : valueAt(discordId, candidate.key, lastIndex);
-      return `<div class="stat-summary ${statCardActive(candidate) ? "active" : ""}" data-stat="${candidate.key}">
-        <div class="stat-summary-head"><div class="k">${esc(candidate.title)}</div></div>
-        <div class="v">${fmtStat(candidate, career)}</div>
-        <div class="m">${periodUnsupportedReason(candidate.key, state.counters) === "counters_missing" ? "No Period data" : "Career-only stat"}</div>
-      </div>`;
+      return `<button type="button" class="stat-summary ${statCardActive(candidate) ? "active" : ""}" data-stat="${candidate.key}" aria-pressed="${statCardActive(candidate)}">
+        <span class="stat-summary-head"><span class="k">${esc(candidate.title)}</span></span>
+        <span class="v">${fmtStat(candidate, career)}</span>
+        <span class="m">${periodUnsupportedReason(candidate.key, state.counters) === "counters_missing" ? "No Period data" : "Career-only stat"}</span>
+      </button>`;
     }
     const periodStat = memberPeriodStat(state.counters, discordId, candidate.key, periodWindow);
     const value = periodStat.invalid ? null : periodStat.value;
@@ -2375,11 +2446,11 @@ function renderPlayer(discordId, statKey, params) {
           ? `Rank #${rankIndex + 1} of ${ranked.length} this range`
           : `<span class="badge provisional" title="Under 15 active minutes in this range — too small a sample to rank">low time</span>`;
     }
-    return `<div class="stat-summary ${statCardActive(candidate) ? "active" : ""}" data-stat="${candidate.key}">
-      <div class="stat-summary-head"><div class="k">${esc(candidate.title)}</div></div>
-      <div class="v">${fmtStat(candidate, value)}</div>
-      <div class="m">${meta}</div>
-    </div>`;
+    return `<button type="button" class="stat-summary ${statCardActive(candidate) ? "active" : ""}" data-stat="${candidate.key}" aria-pressed="${statCardActive(candidate)}">
+      <span class="stat-summary-head"><span class="k">${esc(candidate.title)}</span></span>
+      <span class="v">${fmtStat(candidate, value)}</span>
+      <span class="m">${meta}</span>
+    </button>`;
   };
 
   const careerSummaryCard = (candidate) => {
@@ -2391,13 +2462,13 @@ function renderPlayer(discordId, statKey, params) {
     const delta = Number.isFinite(rangeEndValue) && Number.isFinite(baseline) ? fmtDelta(candidate, rangeEndValue - baseline) : null;
     const deltaClass = delta ? (rangeEndValue > baseline ? "up" : "down") : "flat";
     const hasBackfill = backfillFields.has(candidate.key);
-    return `<div class="stat-summary ${statCardActive(candidate) ? "active" : ""}" data-stat="${candidate.key}">
-      <div class="stat-summary-head"><div class="k">${esc(candidate.title)}</div>${showEstimated && hasBackfill ? backfillMarkerHtml() : ""}</div>
-      <div class="v">${fmtStat(candidate, current)}</div>
-      <div class="m"><span>${rankIndex >= 0 ? `Rank #${rankIndex + 1} of ${ranking.length}` : "Unranked"}${
+    return `<button type="button" class="stat-summary ${statCardActive(candidate) ? "active" : ""}" data-stat="${candidate.key}" aria-pressed="${statCardActive(candidate)}">
+      <span class="stat-summary-head"><span class="k">${esc(candidate.title)}</span>${showEstimated && hasBackfill ? backfillMarkerHtml() : ""}</span>
+      <span class="v">${fmtStat(candidate, current)}</span>
+      <span class="m"><span>${rankIndex >= 0 ? `Rank #${rankIndex + 1} of ${ranking.length}` : "Unranked"}${
         delta ? ` · <span class="delta ${deltaClass}">${delta}</span>` : ""
-      }</span></div>
-    </div>`;
+      }</span></span>
+    </button>`;
   };
 
   // A weapon or vehicle selected in the panel below takes over the graph; with
@@ -2881,6 +2952,7 @@ function renderProfileEquipmentTable(discordId, periodWindow) {
   const caption = usePeriod ? periodWindowText(periodWindow)
     : viewRangeState.view === "period" ? "This Period range is unavailable for equipment — showing Career totals."
     : "Career totals at the latest observed equipment snapshot.";
+  const focus = captureFocus();
   panel.innerHTML = `<div class="equipment-table-controls"><div class="stat-tabs" role="group" aria-label="Equipment table category">${["weapons", "vehicles"].map((item) => `<button type="button" data-table-category="${item}" class="${item === category ? "active" : ""}" aria-pressed="${item === category}">${item === "weapons" ? "Weapons" : "Vehicles"}</button>`).join("")}</div>
     <label class="equipment-table-filter">${category === "weapons" ? "Class" : "Type"}<select id="equipment-table-filter"><option value="all">All</option>${groups.map((group) => `<option value="${esc(group.key)}"${activeGroup === group ? " selected" : ""}>${esc(group.label)}</option>`).join("")}</select></label></div>
     <p class="page-sub">${esc(caption)} · Unrecorded values are shown as 0.</p>
@@ -2906,6 +2978,7 @@ function renderProfileEquipmentTable(discordId, periodWindow) {
     });
   }
   wireFloatingTableHeaders();
+  restoreFocus(focus);
 }
 
 function equipmentDetailsHtml(discordId, equipmentView, periodWindow, selectedId, metric) {
@@ -3197,6 +3270,7 @@ function renderCompare() {
     </div>`;
 
   wireStatTabs((key) => replaceHashAndRender(compareHref(key)));
+  wireStatSelect();
   wirePanelState();
   wireViewRangeControl(() => compareHref());
   app.querySelector(".compare-clear")?.addEventListener("click", () => {
@@ -3351,7 +3425,7 @@ function renderTimeMachine() {
     ${statTabsHtml(stat.key)}
     <div class="date-control">
       <span class="date-label" id="date-label">${fmtDate(`${date}T12:00:00`)}</span>
-      <input type="range" min="0" max="${snapshotIndexes.length - 1}" value="${index}" id="date-slider" />
+      <input type="range" min="0" max="${snapshotIndexes.length - 1}" value="${index}" id="date-slider" aria-label="Snapshot date" aria-valuetext="${fmtDate(`${date}T12:00:00`)}" />
       <span class="mono" id="snapshot-position">${index + 1}/${snapshotIndexes.length} snapshots</span>
     </div>
     <div class="table-wrap">
@@ -3361,18 +3435,19 @@ function renderTimeMachine() {
       </table>
     </div>`;
 
-  wireStatTabs((key) => replaceHashAndRender(timeMachineHref(key, index)));
+  wireStatTabs((key) => replaceHashAndRender(timeMachineHref(key)));
+  wireStatSelect();
   const dateSlider = document.getElementById("date-slider");
+  // Updates in place: rebuilding the page would replace the slider mid-use.
   dateSlider.addEventListener("input", (event) => {
     timeMachineState.index = Number(event.target.value);
     const selectedHistoryIndex = snapshotIndexes[timeMachineState.index];
+    const dateText = fmtDate(`${dates[selectedHistoryIndex]}T12:00:00`);
     app.querySelector("tbody").innerHTML = timeMachineRowsHtml(stat, selectedHistoryIndex);
-    document.getElementById("date-label").textContent = fmtDate(`${dates[selectedHistoryIndex]}T12:00:00`);
+    document.getElementById("date-label").textContent = dateText;
+    dateSlider.setAttribute("aria-valuetext", dateText);
     document.getElementById("snapshot-position").textContent = `${timeMachineState.index + 1}/${snapshotIndexes.length} snapshots`;
     history.replaceState(null, "", timeMachineHref(stat.key, timeMachineState.index));
-  });
-  dateSlider.addEventListener("change", () => {
-    replaceHashAndRender(timeMachineHref(stat.key, timeMachineState.index));
   });
   wireShareButton();
 }
@@ -3661,7 +3736,7 @@ function renderAudit() {
     <p class="page-sub">Completed profile and roster visibility changes, imported Tracker mappings, and failed link attempts</p>
     <div class="filter-row">
       <input type="search" id="audit-search" placeholder="Filter by name, EA account, player, nucleus, or Tracker.gg ID…" value="${esc(auditFilterState.text)}" />
-      <select id="audit-action">
+      <select id="audit-action" aria-label="Filter by action">
         ${["all", "linked", "relinked", "unlinked", "unlisted", "relisted", "tracker_linked", "tracker_updated", "tracker_unlinked", "link_attempt", "relink_attempt"]
           .map(
             (action) =>
@@ -3671,7 +3746,7 @@ function renderAudit() {
           )
           .join("")}
       </select>
-      <select id="audit-outcome">
+      <select id="audit-outcome" aria-label="Filter by result">
         ${["all", "success", "failed"]
           .map(
             (outcome) =>
@@ -4179,6 +4254,9 @@ async function render() {
     return;
   }
   if (generation !== renderGeneration) return;
+  // Following a link to a different page starts that page fresh.
+  const samePage = document.body.dataset.route === (routeState.parts[0] || "board");
+  const focus = samePage ? captureFocus() : null;
   destroyCharts();
   for (const cleanup of floatingHeaderCleanups) {
     cleanup();
@@ -4250,6 +4328,7 @@ async function render() {
   renderMarkerFootnotes();
   wireFloatingTableHeaders();
   window.scrollTo(0, 0);
+  restoreFocus(focus);
 }
 
 /* ---------- boot ---------- */
