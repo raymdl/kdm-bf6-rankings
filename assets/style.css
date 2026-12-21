@@ -1034,6 +1034,13 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 }
 
 .stat-summary {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  color: inherit;
+  font: inherit;
+  text-align: left;
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: 3px;
@@ -3840,6 +3847,36 @@ body[data-route="activity"] .feed { gap:6px; }
 
   .effectiveness-table th:last-child .sort-indicator {
     right: 21px;
+  }
+}
+
+/* Phones pick a statistic from a menu; wider screens keep the button list after it. */
+.stat-select {
+  display:none
+}
+@media(max-width:700px) {
+  .stat-select {
+    display:grid;
+    gap:6px;
+    color:var(--text-dim);
+    font:500 13px var(--font-body)
+  }
+  .stat-select select {
+    width:100%;
+    min-height:44px;
+    padding:8px 10px;
+    border:1px solid var(--border);
+    border-radius:2px;
+    background:var(--bg-raise);
+    color:var(--text);
+    font:16px var(--font-body)
+  }
+  .stat-select + .stat-tabs,
+  .stat-select + .ranking-options {
+    display:none
+  }
+  #app > .stat-select {
+    margin-bottom:24px
   }
 }
 
