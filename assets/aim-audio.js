@@ -50,21 +50,26 @@ const crack = (x, t, lo, tau, g) => add(x, unit(shape(filt(noise(tau * 7 * SR | 
 /** name: [clip length s, loudness, what is in it]. hit = a hit that does not pop, pop = a pop, run = a pop that follows another hit too closely for the full sound. */
 const SOUNDS = {
   impact: {
-    hit: [.16, -14.5, x => { blow(x, .0005, .013, 1, 560); thud(x, .001, 420, .012, .5, 110); }],
+    hit: [.16, -23, x => { blow(x, .0005, .013, 1, 560); thud(x, .001, 420, .012, .5, 110); }],
     pop: [.3, -13, x => { blow(x, .0005, .007, .8, 1500); blow(x, r(.02, .023), .012, 1.1, 2600); blow(x, .046, .012, .5, 3400); wall(x, .018, .11, .5, .012, 1.35); ring(x, .022, 2350, .022, .25); }],
-    run: [.1, -13.5, x => { blow(x, .0005, .009, 1.1, 2500); ring(x, .0005, 2350, .009, .25); }]
+    run: [.1, -22, x => { blow(x, .0005, .009, 1.1, 2500); ring(x, .0005, 2350, .009, .25); }]
   },
   steel: {
-    hit: [.2, -14.5, x => { crack(x, .0005, 3200, .002, .6); ring(x, .0005, 1480, .018, 1); punch(x, .001, 260, 180, .012, .5); }],
+    hit: [.2, -23, x => { crack(x, .0005, 3200, .002, .6); ring(x, .0005, 1480, .018, 1); punch(x, .001, 260, 180, .012, .5); }],
     pop: [.4, -14.5, x => { crack(x, .0005, 4500, .003, .8); ring(x, .0005, 2130, .06, 1.1); ring(x, .0005, 1180, .022, .6); }],
-    run: [.12, -14.5, x => { crack(x, .0005, 4500, .003, .8); ring(x, .0005, 2130, .013, 1.1); ring(x, .0005, 1180, .01, .6); }]
+    run: [.12, -22, x => { crack(x, .0005, 4500, .003, .8); ring(x, .0005, 2130, .013, 1.1); ring(x, .0005, 1180, .01, .6); }]
   },
   crack: {
-    hit: [.12, -14.5, x => { crack(x, .0005, 1900, .005, 1.2); knock(x, .0005, 950, 1.1, .010, .7); }],
+    hit: [.12, -23, x => { crack(x, .0005, 1900, .005, 1.2); knock(x, .0005, 950, 1.1, .010, .7); }],
     pop: [.2, -14.5, x => { crack(x, .0005, 2600, .004, 1); knock(x, .0005, 1300, 1.1, .007, .7); crack(x, .030, 3600, .007, 1.3); knock(x, .030, 2100, 1.1, .009, .8); }],
-    run: [.1, -14.5, x => { crack(x, .0005, 3500, .006, 1.2); knock(x, .0005, 1900, 1.1, .008, .8); }]
+    run: [.1, -22, x => { crack(x, .0005, 3500, .006, 1.2); knock(x, .0005, 1900, 1.1, .008, .8); }]
   }
 };
+
+// Held fire makes ten hits a second, which grate unless they are quiet, dull and without a snap at
+// the start: these are cut off above so many Hz, and take ONSET seconds to come in.
+const DARK = { hit: 900, run: 1600 };
+const ONSET = 0.01;
 
 // ---- playing them
 
@@ -85,7 +90,12 @@ async function prepare(name) {
     for (let take = 0; take < (kind === "run" ? 5 : 3); take += 1) {
       await new Promise((resolve) => setTimeout(resolve));
       seed(name + kind + take);
-      const { ch } = mk(length, 0, fill, level, 0.9);
+      const { ch } = mk(length, 0, (x) => {
+        fill(x);
+        if (!DARK[kind]) return;
+        x.set(filt(filt(x, "lp", DARK[kind]), "lp", DARK[kind]));
+        shape(x, (t) => (t < ONSET ? sin((t / ONSET) * PI / 2) ** 2 : 1));
+      }, level, 0.9);
       const buffer = new AudioBuffer({ length: ch[0].length, numberOfChannels: 1, sampleRate: SR });
       buffer.copyToChannel(ch[0], 0);
       set[kind].push(buffer);
@@ -121,8 +131,8 @@ export function playHit(popped, at = context?.currentTime) {
   const takes = clips.get(sound)?.[popped ? (quick ? "run" : "pop") : "hit"];
   if (!takes?.length) return;
   if (lastHit.voice) {
-    lastHit.voice.gain.gain.setTargetAtTime(0, at, 0.004);
-    lastHit.voice.source.stop(at + 0.03);
+    lastHit.voice.gain.gain.setTargetAtTime(0, at, 0.012);
+    lastHit.voice.source.stop(at + 0.07);
   }
   const source = context.createBufferSource();
   const gain = context.createGain();
@@ -131,6 +141,31 @@ export function playHit(popped, at = context?.currentTime) {
   source.connect(gain).connect(output);
   source.start(at);
   lastHit = { at, voice: { source, gain } };
+}
+
+/** A plain soft note, unlike any hit sound. */
+function note(hz, seconds, level, at) {
+  const source = context.createOscillator();
+  const gain = context.createGain();
+  source.frequency.value = hz;
+  gain.gain.setValueAtTime(0, at);
+  gain.gain.linearRampToValueAtTime(level, at + 0.004);
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + seconds);
+  source.connect(gain).connect(output);
+  source.start(at);
+  source.stop(at + seconds);
+}
+
+/** One of the last seconds of a run. */
+export function playTick() {
+  if (context) note(880, 0.09, 0.16, context.currentTime);
+}
+
+/** The end of a run: two falling notes. */
+export function playEnd() {
+  if (!context) return;
+  note(880, 0.18, 0.2, context.currentTime);
+  note(587, 0.45, 0.2, context.currentTime + 0.12);
 }
 
 /** Plays a hit, then a pop. */
