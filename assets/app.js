@@ -1,4 +1,4 @@
-import { renderActivityView } from "./activity-view.js?v=20261224-aim-crosshair";
+import { renderActivityView } from "./activity-view.js?v=20261224-tab-links";
 
 /* KDM BF6 Rankings — static SPA reading the generated JSON published by the
    kdm-discord-bot daily update. No build step; Chart.js from CDN.
@@ -7,9 +7,10 @@ import { renderActivityView } from "./activity-view.js?v=20261224-aim-crosshair"
    literal path, so the app does not care whether they come from R2 or from this
    repository. */
 
-import { checkForNewRelease, dataAge, dataFetchOptions, dataSourceStatus, dataUrl, initDataSource } from "./data-source.js?v=20261224-aim-crosshair";
+import { ROOT, addressFor, hashOf } from "./addresses.js?v=20261224-tab-links";
+import { checkForNewRelease, dataAge, dataFetchOptions, dataSourceStatus, dataUrl, initDataSource } from "./data-source.js?v=20261224-tab-links";
 
-import { effectivenessDefinitions } from "./effectiveness.js?v=20261224-aim-crosshair";
+import { effectivenessDefinitions } from "./effectiveness.js?v=20261224-tab-links";
 import {
   memberDailySeries,
   memberLatestCounters,
@@ -21,7 +22,7 @@ import {
   periodUnsupportedReason,
   resolveRange,
   validCounters
-} from "./period.js?v=20261224-aim-crosshair";
+} from "./period.js?v=20261224-tab-links";
 import {
   CUSTOM_RANGE_RE,
   DEFAULT_RANGE,
@@ -35,9 +36,9 @@ import {
   resolveCareerWindow,
   validateCustomRange,
   viewRangeParams as serializedViewRangeParams
-} from "./view-state.js?v=20261224-aim-crosshair";
-import { pairwiseOvertakeFlags } from "./overtakes.js?v=20261224-aim-crosshair";
-import { isSeasonRangeKey, menuSeasons } from "./seasons.js?v=20261224-aim-crosshair";
+} from "./view-state.js?v=20261224-tab-links";
+import { pairwiseOvertakeFlags } from "./overtakes.js?v=20261224-tab-links";
+import { isSeasonRangeKey, menuSeasons } from "./seasons.js?v=20261224-tab-links";
 import {
   EQUIPMENT_FIELDS,
   MIN_RANKED_SPAWNS,
@@ -49,7 +50,7 @@ import {
   validEquipmentArtifact,
   validEquipmentCatalogue,
   validEquipmentMemberFile
-} from "./equipment.js?v=20261224-aim-crosshair";
+} from "./equipment.js?v=20261224-tab-links";
 
 const app = document.getElementById("app");
 const skipLink = document.querySelector(".skip-link");
@@ -355,13 +356,37 @@ function playerHref(discordId, statKey = state.meta.stats[0].key) {
   return playerProfileRoute(discordId, statKey, viewRangeState);
 }
 
+const currentHash = () => hashOf(location);
+
 function parsedHashRoute() {
-  return parseHashRoute(location.hash);
+  return parseHashRoute(currentHash());
 }
+
+/** Puts a # route in the address bar, under its tab's folder. */
+function setAddress(hash) {
+  history.replaceState(null, "", addressFor(hash));
+}
+
+// The address bar can be in a tab's folder, so relative links and files need the
+// site's own folder as their base.
+const base = document.createElement("base");
+base.href = ROOT;
+document.head.prepend(base);
+
+// With that base, following a # link from a tab's folder would load the site again.
+document.addEventListener("click", (event) => {
+  const link = event.target.closest?.('a[href^="#/"]');
+  if (!link || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  const address = addressFor(link.getAttribute("href"));
+  if (address === location.href) return;
+  history.pushState(null, "", address);
+  render();
+});
 
 function replaceHashAndRender(hash, { preserveScroll = true } = {}) {
   const scrollY = window.scrollY;
-  history.replaceState(null, "", hash);
+  setAddress(hash);
   Promise.resolve(render()).then(() => {
     if (preserveScroll) window.scrollTo(0, scrollY);
   });
@@ -474,7 +499,7 @@ function wireFavoriteToggles() {
       event.preventDefault();
       event.stopPropagation();
       toggleFavorite(button.dataset.favId);
-      replaceHashAndRender(location.hash || "#/");
+      replaceHashAndRender(currentHash() || "#/");
     });
   }
 }
@@ -928,7 +953,7 @@ function viewRangeControlHtml(trailingControl = "") {
 function wireViewRangeControl(hrefFor) {
   // The range control stays on the current page, so omit against its own default.
   const navigate = () => replaceHashAndRender(hrefFor(serializedViewRangeParams(viewRangeState)));
-  const rerender = () => replaceHashAndRender(location.hash);
+  const rerender = () => replaceHashAndRender(currentHash());
   for (const button of app.querySelectorAll(".view-toggle-option[data-view]")) {
     button.addEventListener("click", () => {
       customCalendarState.open = false;
@@ -1022,14 +1047,14 @@ document.addEventListener("click", (event) => {
   if (!closeCalendar && !closeSeasons) return;
   if (closeCalendar) customCalendarState.open = false;
   if (closeSeasons) seasonMenuState.open = false;
-  replaceHashAndRender(location.hash);
+  replaceHashAndRender(currentHash());
 });
 
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape" || (!customCalendarState.open && !seasonMenuState.open)) return;
   customCalendarState.open = false;
   seasonMenuState.open = false;
-  replaceHashAndRender(location.hash);
+  replaceHashAndRender(currentHash());
 });
 
 // A drawn mark rather than a typed one: an emoji is a colour glyph that ignores
@@ -1161,14 +1186,14 @@ function wireRankingControls() {
         replaceHashAndRender(hashRoute(`board/${state.meta.stats[0].key}`, viewRangeParams()));
         return;
       }
-      const hash = location.hash;
+      const hash = currentHash();
       const status = app.querySelector(".ranking-control-status");
       // Not `disabled`: that would drop keyboard focus while the data loads.
       button.setAttribute("aria-disabled", "true");
       status.textContent = "Loading equipment…";
       try {
         await loadEquipmentData();
-        if (location.hash !== hash) return;
+        if (currentHash() !== hash) return;
         const firstId = equipmentGroups()[category][0]?.items[0];
         const id = firstId && category === "vehicles" ? ALL_VEHICLES_ID : firstId;
         if (id) replaceHashAndRender(hashRoute("board/equipment", { equipment: id, ...viewRangeParams() }));
@@ -1486,7 +1511,7 @@ function wireSortableHeaders(sortState) {
   for (const button of app.querySelectorAll(".sort-button[data-sort-key]")) {
     button.addEventListener("click", () => {
       advanceSortState(sortState, button.dataset.sortKey);
-      replaceHashAndRender(location.hash);
+      replaceHashAndRender(currentHash());
     });
   }
 }
@@ -3070,7 +3095,7 @@ function wireEquipmentDetails(discordId, statKey, showEstimated, equipmentView, 
   }
   if (!equipmentProfileCache.has(discordId)) {
     fetchEquipmentProfile(discordId).then(() => {
-      const route = parseHashRoute(location.hash);
+      const route = parsedHashRoute();
       if (route.parts[0] === "player" && decodeURIComponent(route.parts[1] ?? "") === discordId) {
         render();
       }
@@ -3233,7 +3258,7 @@ function renderCompare() {
   if (compareState.selectionMode === "default") {
     compareState.selected = defaultCompareSelection(stat.key);
   }
-  history.replaceState(null, "", compareHref());
+  setAddress(compareHref());
 
   const periodWindow = activePeriodWindow();
   const periodMode = Boolean(periodWindow && statHasPeriodForm(stat.key));
@@ -3418,7 +3443,7 @@ function renderTimeMachine() {
   timeMachineState.index = index;
   const historyIndex = snapshotIndexes[index];
   const date = dates[historyIndex];
-  history.replaceState(null, "", timeMachineHref(stat.key, index));
+  setAddress(timeMachineHref(stat.key, index));
 
 
   app.innerHTML = `
@@ -3449,7 +3474,7 @@ function renderTimeMachine() {
     document.getElementById("date-label").textContent = dateText;
     dateSlider.setAttribute("aria-valuetext", dateText);
     document.getElementById("snapshot-position").textContent = `${timeMachineState.index + 1}/${snapshotIndexes.length} snapshots`;
-    history.replaceState(null, "", timeMachineHref(stat.key, timeMachineState.index));
+    setAddress(timeMachineHref(stat.key, timeMachineState.index));
   });
   wireShareButton();
 }
@@ -4228,7 +4253,7 @@ async function ensureRouteData(parts, params) {
   const route = parts[0] || "board";
   const loads = [];
   if (route === "aimassist") {
-    aimTrainer = await import("./aim-trainer.js?v=20261224-aim-crosshair");
+    aimTrainer = await import("./aim-trainer.js?v=20261224-tab-links");
     return;
   }
   if (route !== "activity" && route !== "audit" && route !== "effectiveness") loads.push(loadHistoryData());
@@ -4249,6 +4274,7 @@ async function ensureRouteData(parts, params) {
 
 async function render() {
   const generation = ++renderGeneration;
+  setAddress(currentHash());
   const routeState = parsedHashRoute();
   try {
     await ensureRouteData(routeState.parts, routeState.params);
@@ -4315,7 +4341,7 @@ async function render() {
       grant: params.get("login")
     });
     // The sign-in grant works once; keep it out of history and shared links.
-    if (params.has("login")) history.replaceState(null, "", "#/aimassist");
+    if (params.has("login")) setAddress("#/aimassist");
   } else {
     renderLeaderboard(state.meta.stats[0].key, params);
   }
@@ -4393,7 +4419,9 @@ async function boot() {
   document.getElementById("field-roster").textContent = `${state.latest.members.length} PLAYERS / ONE SNARKY BOT`;
   updateFooterAge();
 
-  window.addEventListener("hashchange", render);
+  // Back, forward and an edited address. A hashchange would miss two tabs whose
+  // addresses differ only by folder.
+  window.addEventListener("popstate", render);
   await render();
 }
 
