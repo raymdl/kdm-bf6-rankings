@@ -6,18 +6,20 @@
 
 import {
   DIFFICULTIES, DRILLS, LENGTHS, SIZES, SPEEDS, addRun, createRun, degreesPerCount, inchesPer360, matchingRuns, runRecord
-} from "./aim-drills.js?v=20261224-aim-trainer";
+} from "./aim-drills.js?v=20261224-aim-display";
 import {
   discordName, dropPending, fetchBoards, fetchTicket, finishSignIn, keepPending, pendingRuns, postRun, problemText, signIn, signOut, signedInAs
-} from "./aim-leaderboard.js?v=20261224-aim-trainer";
-import { createScene } from "./aim-scene.js?v=20261224-aim-trainer";
-import { playHit, previewSound, setSound, setVolume, startAudio } from "./aim-audio.js?v=20261224-aim-trainer";
+} from "./aim-leaderboard.js?v=20261224-aim-display";
+import { createScene } from "./aim-scene.js?v=20261224-aim-display";
+import { playEnd, playHit, playTick, previewSound, setSound, setVolume, startAudio } from "./aim-audio.js?v=20261224-aim-display";
 
 const STORAGE_KEY = "kdm-aim-trainer";
 const CUSTOM = "custom";
 // size, speed and length are what Custom uses.
-const DEFAULTS = { drill: "moving", level: "intermediate", board: "kdm", size: "medium", speed: "medium", length: "1 min", dpi: 800, sens: 25, fov: 103, fullscreen: true, crosshair: "#ffffff", orbs: "#ed6b2e", volume: 55, sound: "impact" };
+const DEFAULTS = { drill: "moving", level: "intermediate", board: "kdm", size: "medium", speed: "medium", length: "1 min", dpi: 800, sens: 25, fov: 103, fullscreen: true, text: "medium", crosshair: "#ffffff", crossSize: 2, crossWidth: 2, orbs: "#ed6b2e", volume: 55, sound: "impact" };
 const DPI_RANGE = [100, 64000];
+// The scoreboard, countdown and key hints during a run, as a multiple of the small size.
+const TEXT_SIZES = { small: 1, medium: 1.5, large: 2.1 };
 const validDpi = (value) => value >= DPI_RANGE[0] && value <= DPI_RANGE[1];
 const CAPTURE_FAILED = "The mouse could not be captured. Use a desktop browser such as Chrome or Edge, and try again.";
 
@@ -30,6 +32,8 @@ function loadSaved() {
     if (!SIZES[settings.size]) settings.size = DEFAULTS.size;
     if (!SPEEDS[settings.speed]) settings.speed = DEFAULTS.speed;
     if (!LENGTHS[settings.length]) settings.length = DEFAULTS.length;
+    if (!TEXT_SIZES[settings.text]) settings.text = DEFAULTS.text;
+    for (const name of ["crossSize", "crossWidth"]) if (![1, 2, 3, 4, 5].includes(settings[name])) settings[name] = DEFAULTS[name];
     if (!validDpi(settings.dpi)) settings.dpi = DEFAULTS.dpi;
     return { settings, log: Array.isArray(saved.log) ? saved.log.filter((entry) => DRILLS[entry?.drill] && [entry.score, entry.shots, entry.hits, entry.at].every(Number.isFinite)) : [] };
   } catch {
@@ -50,12 +54,19 @@ const averageLabel = (count) => (count === 1 ? "Last run" : `Last ${count} avera
 const mean = (values) => values.reduce((a, b) => a + b, 0) / values.length;
 const TICKET_FRESH = 10 * 60 * 1000;
 // Discord's own logo and "Blurple" button, unaltered as its branding guidelines ask.
-const DISCORD_LOGO = `<img src="assets/discord-logo.svg?v=20261224-aim-trainer" alt="Discord" width="110" height="16">`;
+const DISCORD_LOGO = `<img src="assets/discord-logo.svg?v=20261224-aim-display" alt="Discord" width="110" height="16">`;
 const BOARD_ROWS = 10;
 const OWN_ROWS = 5;
 const RECENT = 10; // runs that make up "your average"
 const CHART_RUNS = 20;
 const PREVIEW_PITCH = 6;
+// In pixels, for the settings 1 to 5. All odd, so the middle is always the same pixel.
+const CROSSHAIR = { opening: 9, sizes: [15, 23, 33, 45, 61], widths: [1, 3, 5, 7, 9] };
+// Seconds between Start and the countdown's first number: the browser covers the scoreboard with its "press Esc" message for about 4 seconds.
+const START_PAUSE = 1;
+// Seconds left when the clock turns orange, and when the ticks start.
+const ENDING = 10;
+const TICKS = 3;
 const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 const options = (names, chosen) =>
   names.map((name) => `<option value="${name}"${name === chosen ? " selected" : ""}>${title(name)}</option>`).join("");
@@ -98,6 +109,7 @@ function pageHtml(settings) {
     <div class="trainer-frame">
       <div class="trainer-stage" id="trainer-stage">
         <canvas aria-label="Aim Assist arena"></canvas>
+        <div class="trainer-crosshair" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
         <div class="trainer-hud" hidden>
           <div class="trainer-readout">
             <span><small>Time</small><b data-hud="time"></b></span>
@@ -105,9 +117,6 @@ function pageHtml(settings) {
             <span><small>Hits</small><b data-hud="accuracy"></b></span>
           </div>
           <div class="trainer-count"><b data-hud="count"></b><strong data-hud="name"></strong><span data-hud="brief"></span><em data-hud="ranked"></em></div>
-          <svg class="trainer-crosshair" viewBox="-16 -16 32 32" aria-hidden="true">
-            <path class="edge" d="M0-11V-4M0 4V11M-11 0H-4M4 0H11"/><path d="M0-11V-4M0 4V11M-11 0H-4M4 0H11"/>
-          </svg>
           <div class="trainer-result" role="status" hidden></div>
           <p class="trainer-keys"><kbd>R</kbd> restart <kbd>Esc / Y</kbd> leave</p>
         </div>
@@ -128,7 +137,7 @@ function pageHtml(settings) {
       <div class="trainer-own"><h2>Your runs</h2><div></div></div>
     </section>
     <section aria-labelledby="trainer-settings-title">
-      <h2 id="trainer-settings-title">Settings</h2>
+      <h2 id="trainer-settings-title" class="sr-only">Settings</h2>
       <div class="trainer-settings">
       <label class="trainer-setting" for="trainer-dpi"><span>Mouse DPI</span>
         <input id="trainer-dpi" data-setting="dpi" type="number" inputmode="numeric" min="${DPI_RANGE[0]}" max="${DPI_RANGE[1]}" step="50" value="${Number(settings.dpi)}"></label>
@@ -138,9 +147,14 @@ function pageHtml(settings) {
         <output id="trainer-turn" for="trainer-dpi trainer-sens"></output>
       </div>
       ${slider("fov", "Field of view", 70, 120)}
-      ${slider("volume", "Volume", 0, 100)}
-      <label class="trainer-setting" for="trainer-sound"><span>Hit sound</span>
-        <select id="trainer-sound" data-setting="sound">${options(["impact", "steel", "crack"], settings.sound)}</select></label>
+      <label class="trainer-setting" for="trainer-text"><span>In-game text size</span>
+        <select id="trainer-text" data-setting="text">${options(Object.keys(TEXT_SIZES), settings.text)}</select></label>
+      <div class="trainer-setting"><span>Hit sound</span>
+        <select data-setting="sound" aria-label="Hit sound">${options(["impact", "steel", "crack"], settings.sound)}</select>
+        <input data-setting="volume" type="range" min="0" max="100" value="${Number(settings.volume)}" aria-label="Volume" title="Volume">
+        <output></output></div>
+      ${slider("crossSize", "Crosshair size", 1, 5)}
+      ${slider("crossWidth", "Crosshair thickness", 1, 5)}
       <div class="trainer-setting"><span>Colors</span>
         <label>Crosshair <input id="trainer-crosshair" data-setting="crosshair" type="color" value="${DEFAULTS.crosshair}"></label>
         <label>Orbs <input id="trainer-orbs" data-setting="orbs" type="color" value="${DEFAULTS.orbs}"></label></div>
@@ -187,6 +201,7 @@ export function mountAimTrainer(app, { names, profileHref, esc, grant }) {
   let boards; // undefined while loading, null when they could not be read
   let notice = ""; // what the leaderboard last had to say
   let held = false;
+  let crosshairDrawn;
   let last = performance.now();
   let frameId = 0;
 
@@ -218,16 +233,46 @@ export function mountAimTrainer(app, { names, profileHref, esc, grant }) {
     preview.step(3.2, aim);
   }
 
+  /**
+   * Four lines around an opening that is the same at any setting. Everything is worked out in the
+   * screen's own pixels, as a line that covers half of one looks dim and blurred.
+   */
+  function renderCrosshair() {
+    const box = stage.getBoundingClientRect();
+    const size = CROSSHAIR.sizes[settings.crossSize - 1];
+    const thickness = CROSSHAIR.widths[settings.crossWidth - 1];
+    const color = $("#trainer-crosshair").value;
+    const key = [box.left, box.top, box.width, box.height, devicePixelRatio, size, thickness, color].join();
+    if (key === crosshairDrawn) return;
+    crosshairDrawn = key;
+    const odd = (length) => 2 * Math.round((length * devicePixelRatio - 1) / 2) + 1;
+    const width = odd(thickness);
+    const open = (odd(CROSSHAIR.opening) - width) / 2;
+    const long = (odd(size) - odd(CROSSHAIR.opening)) / 2;
+    const middle = (start, length) => Math.floor((start + length / 2) * devicePixelRatio + 0.01);
+    const x = middle(box.left, box.width) - (width - 1) / 2;
+    const y = middle(box.top, box.height) - (width - 1) / 2;
+    const cross = $(".trainer-crosshair");
+    cross.style.color = color;
+    cross.style.setProperty("--pixel", `${1 / devicePixelRatio}px`);
+    [[x, y - open - long, width, long], [x, y + width + open, width, long], [x - open - long, y, long, width], [x + width + open, y, long, width]]
+      .forEach(([left, top, wide, high], index) => Object.assign(cross.children[index].style, {
+        left: `${left / devicePixelRatio - box.left}px`, top: `${top / devicePixelRatio - box.top}px`,
+        width: `${wide / devicePixelRatio}px`, height: `${high / devicePixelRatio}px`
+      }));
+  }
+
   function renderSettings() {
     for (const input of app.querySelectorAll('input[type="range"][data-setting]')) {
-      input.nextElementSibling.textContent = settings[input.dataset.setting];
+      input.nextElementSibling.textContent = input.value;
     }
     const inches = inchesPer360(settings.sens, settings.dpi);
     const cm = (inches * 2.54).toFixed(1);
     $("#trainer-turn").innerHTML = `<b>${inches.toFixed(1)}</b> in <b>${cm}</b> cm`;
     $("#trainer-sens-link span").textContent = `${cm} cm`;
     for (const name of ["crosshair", "orbs"]) $(`#trainer-${name}`).value = settings[name];
-    $(".trainer-crosshair").style.color = $("#trainer-crosshair").value;
+    renderCrosshair();
+    stage.style.setProperty("--text-size", TEXT_SIZES[settings.text]);
     setVolume(settings.volume / 100);
   }
 
@@ -379,7 +424,7 @@ export function mountAimTrainer(app, { names, profileHref, esc, grant }) {
 
   let opening;
 
-  function begin(ranked) {
+  function begin(ranked, pause = 0) {
     const { drill, level } = settings;
     run = createRun({
       ...setupOf(settings), seed: ranked.seed ?? newSeed(),
@@ -397,7 +442,7 @@ export function mountAimTrainer(app, { names, profileHref, esc, grant }) {
     readout.ranked.textContent = ranked.unranked ?? (signedInAs() ? "Ranked" : "Ranked. You can sign in and post after the run");
     readout.ranked.classList.toggle("warn", Boolean(ranked.unranked) && level !== CUSTOM);
     last = performance.now();
-    Object.assign(run, { ticket: ranked, level, settings: { dpi: settings.dpi, sens: settings.sens, fov: settings.fov } });
+    Object.assign(run, { ticket: ranked, level, pause, settings: { dpi: settings.dpi, sens: settings.sens, fov: settings.fov } });
     // Have the next seed at hand, so a restart does not wait for it.
     if (!ranked.unranked) fetchTicket(drill, level).then((next) => { if (next.rules === DRILLS[drill].rules) ticket = next; }, () => {});
   }
@@ -502,7 +547,7 @@ export function mountAimTrainer(app, { names, profileHref, esc, grant }) {
     hud.hidden = !playing;
     held = false;
     if (playing) {
-      begin(opening);
+      begin(opening, START_PAUSE);
       // Only once the mouse is captured: both need the click's permission, and going
       // fullscreen uses it up. Refused, the run plays in the window.
       if (settings.fullscreen) stage.requestFullscreen?.().then(() => run || leaveFullscreen(), () => {});
@@ -525,10 +570,14 @@ export function mountAimTrainer(app, { names, profileHref, esc, grant }) {
     };
     const played = Math.max(0, run.t);
     const left = Math.ceil(run.seconds - played);
-    set(readout.time, left > 60 ? clock(run.seconds === Infinity ? played : left) : String(left));
+    set(readout.time, clock(left === Infinity ? played : left));
+    readout.time.classList.toggle("ending", left <= ENDING);
+    if (left < run.left && left <= TICKS && left > 0) playTick();
+    run.left = left;
     set(readout.score, number(run.score));
     set(readout.accuracy, percent(run.hits, run.shots));
     set(readout.count, String(Math.ceil(-run.t)));
+    readout.count.style.visibility = run.pause > 0 ? "hidden" : "";
     readout.count.parentNode.hidden = run.t >= 0;
   }
 
@@ -549,9 +598,14 @@ export function mountAimTrainer(app, { names, profileHref, esc, grant }) {
     last = now;
     let shown = run;
     if (run) {
-      if (!run.done) {
+      if (run.pause > 0) {
+        run.pause = Math.max(0, run.pause - dt);
+      } else if (!run.done) {
         run.step(dt, aim, held);
-        if (run.done) finish();
+        if (run.done) {
+          playEnd();
+          finish();
+        }
       }
       updateHud();
     } else {
@@ -563,6 +617,7 @@ export function mountAimTrainer(app, { names, profileHref, esc, grant }) {
     const view = run ? { ...aim, part: 1 }
       : { yaw: 0, pitch: PREVIEW_PITCH, part: canvas.clientHeight / (settings.fullscreen ? screen.height : innerHeight) };
     const orbs = run ? run.orbs() : gather(preview, view.part);
+    renderCrosshair();
     scene.draw({ ...view, fov: settings.fov, color: $("#trainer-orbs").value, orbs, time: shown.t, dt });
   }
 
