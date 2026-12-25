@@ -12,6 +12,11 @@ leaderboards, player history, head-to-head comparisons, weapon/vehicle data,
 activity, and an experimental Effectiveness Lab. It is a static vanilla
 JavaScript application with no build step.
 
+Each tab except Rankings has a folder (`players/`, `compare/`, `lab/`, ...) with a small
+page that holds its Discord preview and goes straight on to the site. The address bar shows
+that folder, so a copied link gets the preview; what follows the `#` says exactly what to
+open. Older `#/` links still work, with the main page's preview. `assets/addresses.js` lists the folders.
+
 Aim Assist, the aim trainer page (`#/aimassist`), is ported from the orb scenarios of the BF6
 Weapon Analyzer's range prototype. `assets/aim-drills.js` holds the rules and
 scoring, `aim-scene.js` the WebGL2 drawing, `aim-audio.js` the synthesized
@@ -19,8 +24,7 @@ sounds and `aim-trainer.js` the page. Runs and settings stay in the browser's
 local storage. Runs at Novice, Intermediate or Advanced can also go on the
 leaderboard, once the player signs in with Discord; Custom runs, of any length, are unranked.
 
-The link to share is `/aimassist/`: a small page with its own preview for Discord
-that goes straight on to the trainer. Its picture is `aimassist/preview.jpg`.
+Its preview picture is `aimassist/preview.jpg`.
 
 ### Aim Assist leaderboard
 

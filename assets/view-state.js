@@ -1,5 +1,5 @@
-import { shiftDate } from "./counter-math.js?v=20261224-aim-crosshair";
-import { isSeasonRangeKey, seasonForRangeKey, seasonTargets } from "./seasons.js?v=20261224-aim-crosshair";
+import { shiftDate } from "./counter-math.js?v=20261224-tab-links";
+import { isSeasonRangeKey, seasonForRangeKey, seasonTargets } from "./seasons.js?v=20261224-tab-links";
 
 export const RANGE_OPTIONS = [
   { key: "today", label: "Today" },
