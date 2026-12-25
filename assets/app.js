@@ -1,4 +1,4 @@
-import { renderActivityView } from "./activity-view.js?v=20261224-aim-display";
+import { renderActivityView } from "./activity-view.js?v=20261224-aim-crosshair";
 
 /* KDM BF6 Rankings — static SPA reading the generated JSON published by the
    kdm-discord-bot daily update. No build step; Chart.js from CDN.
@@ -7,9 +7,9 @@ import { renderActivityView } from "./activity-view.js?v=20261224-aim-display";
    literal path, so the app does not care whether they come from R2 or from this
    repository. */
 
-import { checkForNewRelease, dataAge, dataFetchOptions, dataSourceStatus, dataUrl, initDataSource } from "./data-source.js?v=20261224-aim-display";
+import { checkForNewRelease, dataAge, dataFetchOptions, dataSourceStatus, dataUrl, initDataSource } from "./data-source.js?v=20261224-aim-crosshair";
 
-import { effectivenessDefinitions } from "./effectiveness.js?v=20261224-aim-display";
+import { effectivenessDefinitions } from "./effectiveness.js?v=20261224-aim-crosshair";
 import {
   memberDailySeries,
   memberLatestCounters,
@@ -21,7 +21,7 @@ import {
   periodUnsupportedReason,
   resolveRange,
   validCounters
-} from "./period.js?v=20261224-aim-display";
+} from "./period.js?v=20261224-aim-crosshair";
 import {
   CUSTOM_RANGE_RE,
   DEFAULT_RANGE,
@@ -35,9 +35,9 @@ import {
   resolveCareerWindow,
   validateCustomRange,
   viewRangeParams as serializedViewRangeParams
-} from "./view-state.js?v=20261224-aim-display";
-import { pairwiseOvertakeFlags } from "./overtakes.js?v=20261224-aim-display";
-import { isSeasonRangeKey, menuSeasons } from "./seasons.js?v=20261224-aim-display";
+} from "./view-state.js?v=20261224-aim-crosshair";
+import { pairwiseOvertakeFlags } from "./overtakes.js?v=20261224-aim-crosshair";
+import { isSeasonRangeKey, menuSeasons } from "./seasons.js?v=20261224-aim-crosshair";
 import {
   EQUIPMENT_FIELDS,
   MIN_RANKED_SPAWNS,
@@ -49,7 +49,7 @@ import {
   validEquipmentArtifact,
   validEquipmentCatalogue,
   validEquipmentMemberFile
-} from "./equipment.js?v=20261224-aim-display";
+} from "./equipment.js?v=20261224-aim-crosshair";
 
 const app = document.getElementById("app");
 const skipLink = document.querySelector(".skip-link");
@@ -4228,7 +4228,7 @@ async function ensureRouteData(parts, params) {
   const route = parts[0] || "board";
   const loads = [];
   if (route === "aimassist") {
-    aimTrainer = await import("./aim-trainer.js?v=20261224-aim-display");
+    aimTrainer = await import("./aim-trainer.js?v=20261224-aim-crosshair");
     return;
   }
   if (route !== "activity" && route !== "audit" && route !== "effectiveness") loads.push(loadHistoryData());
