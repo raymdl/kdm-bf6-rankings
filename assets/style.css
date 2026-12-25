@@ -4146,6 +4146,16 @@ body[data-route="activity"] .feed { gap:6px; }
   color:var(--gold);
   font-weight:600
 }
+/* On the page it shows only while the mouse is on its settings, or just after a change. */
+.trainer-crosshair {
+  opacity:0;
+  transition:opacity .4s
+}
+.trainer-crosshair.shown,.trainer-playing .trainer-crosshair,
+.trainer-grid:has([for="trainer-crossSize"]:hover,[for="trainer-crossWidth"]:hover,[for="trainer-crosshair"]:hover) .trainer-crosshair {
+  opacity:1;
+  transition:none
+}
 .trainer-crosshair i {
   position:absolute;
   background:currentColor;
@@ -4361,11 +4371,28 @@ body:not([data-route="audit"]) .trainer-side .table-wrap :is(th,td):last-child:n
   color:var(--text-dim);
   font-size:13px
 }
+.trainer-reset {
+  padding:0 2px;
+  color:var(--text-dim);
+  background:none;
+  border:0;
+  font:18px/1 var(--font-body);
+  cursor:pointer
+}
+.trainer-reset:hover {
+  color:var(--accent)
+}
 .trainer-setting input {
   accent-color:#ed7739
 }
 .trainer-setting input[type="range"] {
   width:120px
+}
+/* In line with the start of the sliders above, which with their number take 164px. */
+.trainer-setting input[type="checkbox"] {
+  width:16px;
+  height:16px;
+  margin:0 148px 0 0
 }
 .trainer-setting input[type="color"] {
   width:44px;

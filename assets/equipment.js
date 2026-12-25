@@ -1,4 +1,4 @@
-import { ratio } from "./counter-math.js?v=20261224-aim-display";
+import { ratio } from "./counter-math.js?v=20261224-aim-crosshair";
 
 /* Sparse equipment counters shared by the profile and equipment leaderboard.
    A missing snapshot is different from an unchanged value: callers need that

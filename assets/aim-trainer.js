@@ -6,12 +6,12 @@
 
 import {
   DIFFICULTIES, DRILLS, LENGTHS, SIZES, SPEEDS, addRun, createRun, degreesPerCount, inchesPer360, matchingRuns, runRecord
-} from "./aim-drills.js?v=20261224-aim-display";
+} from "./aim-drills.js?v=20261224-aim-crosshair";
 import {
   discordName, dropPending, fetchBoards, fetchTicket, finishSignIn, keepPending, pendingRuns, postRun, problemText, signIn, signOut, signedInAs
-} from "./aim-leaderboard.js?v=20261224-aim-display";
-import { createScene } from "./aim-scene.js?v=20261224-aim-display";
-import { playEnd, playHit, playTick, previewSound, setSound, setVolume, startAudio } from "./aim-audio.js?v=20261224-aim-display";
+} from "./aim-leaderboard.js?v=20261224-aim-crosshair";
+import { createScene } from "./aim-scene.js?v=20261224-aim-crosshair";
+import { playEnd, playHit, playTick, previewSound, setSound, setVolume, startAudio } from "./aim-audio.js?v=20261224-aim-crosshair";
 
 const STORAGE_KEY = "kdm-aim-trainer";
 const CUSTOM = "custom";
@@ -54,7 +54,7 @@ const averageLabel = (count) => (count === 1 ? "Last run" : `Last ${count} avera
 const mean = (values) => values.reduce((a, b) => a + b, 0) / values.length;
 const TICKET_FRESH = 10 * 60 * 1000;
 // Discord's own logo and "Blurple" button, unaltered as its branding guidelines ask.
-const DISCORD_LOGO = `<img src="assets/discord-logo.svg?v=20261224-aim-display" alt="Discord" width="110" height="16">`;
+const DISCORD_LOGO = `<img src="assets/discord-logo.svg?v=20261224-aim-crosshair" alt="Discord" width="110" height="16">`;
 const BOARD_ROWS = 10;
 const OWN_ROWS = 5;
 const RECENT = 10; // runs that make up "your average"
@@ -64,6 +64,8 @@ const PREVIEW_PITCH = 6;
 const CROSSHAIR = { opening: 9, sizes: [15, 23, 33, 45, 61], widths: [1, 3, 5, 7, 9] };
 // Seconds between Start and the countdown's first number: the browser covers the scoreboard with its "press Esc" message for about 4 seconds.
 const START_PAUSE = 1;
+// How long the preview goes on showing the crosshair after a change to it.
+const CROSSHAIR_SHOWN = 2000;
 // Seconds left when the clock turns orange, and when the ticks start.
 const ENDING = 10;
 const TICKS = 3;
@@ -72,9 +74,11 @@ const options = (names, chosen) =>
   names.map((name) => `<option value="${name}"${name === chosen ? " selected" : ""}>${title(name)}</option>`).join("");
 
 function pageHtml(settings) {
-  const slider = (id, label, min, max) => `
+  const reset = (id, label) =>
+    `<button type="button" class="trainer-reset" data-reset="${id}" title="Reset to default" aria-label="Reset ${label.toLowerCase()} to default">↺</button>`;
+  const slider = (id, label, min, max, extra = "") => `
     <label class="trainer-setting" for="trainer-${id}">
-      <span>${label}</span>
+      <span>${label}</span>${extra}
       <input id="trainer-${id}" data-setting="${id}" type="range" min="${min}" max="${max}" value="${Number(settings[id])}">
       <output for="trainer-${id}"></output>
     </label>`;
@@ -153,11 +157,11 @@ function pageHtml(settings) {
         <select data-setting="sound" aria-label="Hit sound">${options(["impact", "steel", "crack"], settings.sound)}</select>
         <input data-setting="volume" type="range" min="0" max="100" value="${Number(settings.volume)}" aria-label="Volume" title="Volume">
         <output></output></div>
-      ${slider("crossSize", "Crosshair size", 1, 5)}
-      ${slider("crossWidth", "Crosshair thickness", 1, 5)}
+      ${slider("crossSize", "Crosshair size", 1, 5, reset("crossSize", "Crosshair size"))}
+      ${slider("crossWidth", "Crosshair thickness", 1, 5, reset("crossWidth", "Crosshair thickness"))}
       <div class="trainer-setting"><span>Colors</span>
-        <label>Crosshair <input id="trainer-crosshair" data-setting="crosshair" type="color" value="${DEFAULTS.crosshair}"></label>
-        <label>Orbs <input id="trainer-orbs" data-setting="orbs" type="color" value="${DEFAULTS.orbs}"></label></div>
+        <label for="trainer-crosshair">${reset("crosshair", "Crosshair color")}Crosshair <input id="trainer-crosshair" data-setting="crosshair" type="color" value="${DEFAULTS.crosshair}"></label>
+        <label for="trainer-orbs">${reset("orbs", "Orb color")}Orbs <input id="trainer-orbs" data-setting="orbs" type="color" value="${DEFAULTS.orbs}"></label></div>
         <label class="trainer-setting" for="trainer-fullscreen"><span>Start in fullscreen</span>
           <input id="trainer-fullscreen" data-setting="fullscreen" type="checkbox"${settings.fullscreen ? " checked" : ""}></label>
       </div>
@@ -202,6 +206,7 @@ export function mountAimTrainer(app, { names, profileHref, esc, grant }) {
   let notice = ""; // what the leaderboard last had to say
   let held = false;
   let crosshairDrawn;
+  let crosshairTimer;
   let last = performance.now();
   let frameId = 0;
 
@@ -271,6 +276,9 @@ export function mountAimTrainer(app, { names, profileHref, esc, grant }) {
     $("#trainer-turn").innerHTML = `<b>${inches.toFixed(1)}</b> in <b>${cm}</b> cm`;
     $("#trainer-sens-link span").textContent = `${cm} cm`;
     for (const name of ["crosshair", "orbs"]) $(`#trainer-${name}`).value = settings[name];
+    for (const button of app.querySelectorAll("[data-reset]")) {
+      button.style.visibility = settings[button.dataset.reset] === DEFAULTS[button.dataset.reset] ? "hidden" : "";
+    }
     renderCrosshair();
     stage.style.setProperty("--text-size", TEXT_SIZES[settings.text]);
     setVolume(settings.volume / 100);
@@ -624,6 +632,14 @@ export function mountAimTrainer(app, { names, profileHref, esc, grant }) {
   /* ---------- input ---------- */
 
   on(app, "click", (event) => {
+    const { reset } = event.target.dataset;
+    if (reset) {
+      const input = $(`#trainer-${reset}`);
+      input.value = DEFAULTS[reset];
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.focus();
+      return;
+    }
     const button = event.target.closest("[data-drill], [data-level], [data-board]");
     if (!button) return;
     Object.assign(settings, button.dataset);
@@ -642,6 +658,12 @@ export function mountAimTrainer(app, { names, profileHref, esc, grant }) {
     save();
     renderSettings();
     if (["size", "speed", "length"].includes(setting)) renderChoice();
+    if (["crossSize", "crossWidth", "crosshair"].includes(setting)) {
+      const { classList } = $(".trainer-crosshair");
+      classList.add("shown");
+      clearTimeout(crosshairTimer);
+      crosshairTimer = setTimeout(() => classList.remove("shown"), CROSSHAIR_SHOWN);
+    }
     if (setting === "sound") {
       setSound(value);
       previewSound();
