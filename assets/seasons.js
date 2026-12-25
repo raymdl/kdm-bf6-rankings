@@ -1,4 +1,4 @@
-import { shiftDate } from "./counter-math.js?v=20261224-tab-links";
+import { shiftDate } from "./counter-math.js?v=20261225-miss-sound";
 
 // BF6 seasons, oldest first. `firstDate`/`lastDate` are Pacific tracker days,
 // so "This Season" subtracts the final snapshot of the day before the season
