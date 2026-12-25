@@ -1,5 +1,5 @@
-import { shiftDate } from "./counter-math.js?v=20261221-keyboard-phone";
-import { isSeasonRangeKey, seasonForRangeKey, seasonTargets } from "./seasons.js?v=20261221-keyboard-phone";
+import { shiftDate } from "./counter-math.js?v=20261224-aim-trainer";
+import { isSeasonRangeKey, seasonForRangeKey, seasonTargets } from "./seasons.js?v=20261224-aim-trainer";
 
 export const RANGE_OPTIONS = [
   { key: "today", label: "Today" },

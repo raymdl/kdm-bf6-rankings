@@ -1,0 +1,19 @@
+{
+  "$schema": "https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/wrangler/config-schema.json",
+  "name": "kdm-aim-leaderboard",
+  "main": "index.js",
+  "compatibility_date": "2026-08-17",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Secrets, set with `npx wrangler secret put`: DISCORD_CLIENT_SECRET, SESSION_SECRET
+  "vars": {
+    "DISCORD_CLIENT_ID": "1518268274977013800",
+    // The KDM server; only its members can sign in
+    "DISCORD_GUILD_ID": "1457466532753047614"
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "kdm-aim-leaderboard", "database_id": "e032f3ad-e122-4164-9333-80b8d03628ee" }
+  ],
+  // The public stats Worker, for the list of current members
+  "services": [{ "binding": "PUBLIC_DATA", "service": "kdm-bf6-data" }]
+}
