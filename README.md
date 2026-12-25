@@ -12,6 +12,53 @@ leaderboards, player history, head-to-head comparisons, weapon/vehicle data,
 activity, and an experimental Effectiveness Lab. It is a static vanilla
 JavaScript application with no build step.
 
+Aim Assist, the aim trainer page (`#/aimassist`), is ported from the orb scenarios of the BF6
+Weapon Analyzer's range prototype. `assets/aim-drills.js` holds the rules and
+scoring, `aim-scene.js` the WebGL2 drawing, `aim-audio.js` the synthesized
+sounds and `aim-trainer.js` the page. Runs and settings stay in the browser's
+local storage. Runs at Novice, Intermediate or Advanced can also go on the
+leaderboard, once the player signs in with Discord; Custom runs, of any length, are unranked.
+
+The link to share is `/aimassist/`: a small page with its own preview for Discord
+that goes straight on to the trainer. Its picture is `aimassist/preview.jpg`.
+
+### Aim Assist leaderboard
+
+`leaderboard-worker/` is a Cloudflare Worker with a D1 database, separate from the
+one that serves the statistics. It keeps each player's best run per scenario and
+difficulty. The Worker picks every run's orb pattern and replays the submitted shots with
+`assets/aim-drills.js` to work out the score, so a score cannot be made up; an
+aimbot can still play. In Orb Flicks and Moving Orbs the score is orbs popped x hit rate,
+so that rapid clicking does not beat aiming. Ties go to the run with more hits. A player who
+is not signed in can post their best runs for up to 24 hours after playing them. Only members of the KDM Discord server can sign in; Discord
+is asked for their identity and their membership of that server, which is checked again
+every 7 days. A player with a BF6 profile on the site appears under it; anyone else
+appears under their server nickname until they link one. A player whose profile leaves the site leaves the boards.
+Boards are public; the Discord ID of a player without a BF6 profile is left out of them.
+Every ranked run a signed-in player finishes is also kept in the `runs` table, with its shots
+and their mouse settings, for later statistics. That table is not public.
+
+Each scenario in `aim-drills.js` has a `rules` version. Raise it when a change could alter
+that scenario's scores: its boards and players' own records start over, while the old
+scores stay in the database. Such a change, or a new scenario or difficulty, also needs
+the Worker deployed (`npx wrangler deploy`) together with the site.
+
+To preview it, run `node leaderboard-worker/local.js` beside the site on
+`http://localhost:4173`. Scores stay in memory and a list of members stands in
+for Discord.
+
+First-time setup, from `leaderboard-worker/`:
+
+1. In the Discord Developer Portal, open the KDM application's OAuth2 page and add
+   the redirect `https://kdm-aim-leaderboard.kdm-analytics.workers.dev/callback`.
+2. `npx wrangler d1 create kdm-aim-leaderboard`, and put the ID it prints in
+   `wrangler.jsonc`.
+3. `npx wrangler d1 execute kdm-aim-leaderboard --remote --file schema.sql`
+4. `npx wrangler deploy`
+5. `npx wrangler secret put DISCORD_CLIENT_SECRET`, with the secret from that OAuth2
+   page, then `npx wrangler secret put SESSION_SECRET`, with a long random value.
+   Changing `SESSION_SECRET` signs everybody out.
+
 ## Data and ownership
 
 GitHub Pages serves the HTML, CSS, and JavaScript. The

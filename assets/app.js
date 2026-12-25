@@ -1,4 +1,4 @@
-import { renderActivityView } from "./activity-view.js?v=20261221-keyboard-phone";
+import { renderActivityView } from "./activity-view.js?v=20261224-aim-trainer";
 
 /* KDM BF6 Rankings — static SPA reading the generated JSON published by the
    kdm-discord-bot daily update. No build step; Chart.js from CDN.
@@ -7,9 +7,9 @@ import { renderActivityView } from "./activity-view.js?v=20261221-keyboard-phone
    literal path, so the app does not care whether they come from R2 or from this
    repository. */
 
-import { checkForNewRelease, dataAge, dataFetchOptions, dataSourceStatus, dataUrl, initDataSource } from "./data-source.js?v=20261221-keyboard-phone";
+import { checkForNewRelease, dataAge, dataFetchOptions, dataSourceStatus, dataUrl, initDataSource } from "./data-source.js?v=20261224-aim-trainer";
 
-import { effectivenessDefinitions } from "./effectiveness.js?v=20261221-keyboard-phone";
+import { effectivenessDefinitions } from "./effectiveness.js?v=20261224-aim-trainer";
 import {
   memberDailySeries,
   memberLatestCounters,
@@ -21,7 +21,7 @@ import {
   periodUnsupportedReason,
   resolveRange,
   validCounters
-} from "./period.js?v=20261221-keyboard-phone";
+} from "./period.js?v=20261224-aim-trainer";
 import {
   CUSTOM_RANGE_RE,
   DEFAULT_RANGE,
@@ -35,9 +35,9 @@ import {
   resolveCareerWindow,
   validateCustomRange,
   viewRangeParams as serializedViewRangeParams
-} from "./view-state.js?v=20261221-keyboard-phone";
-import { pairwiseOvertakeFlags } from "./overtakes.js?v=20261221-keyboard-phone";
-import { isSeasonRangeKey, menuSeasons } from "./seasons.js?v=20261221-keyboard-phone";
+} from "./view-state.js?v=20261224-aim-trainer";
+import { pairwiseOvertakeFlags } from "./overtakes.js?v=20261224-aim-trainer";
+import { isSeasonRangeKey, menuSeasons } from "./seasons.js?v=20261224-aim-trainer";
 import {
   EQUIPMENT_FIELDS,
   MIN_RANKED_SPAWNS,
@@ -49,7 +49,7 @@ import {
   validEquipmentArtifact,
   validEquipmentCatalogue,
   validEquipmentMemberFile
-} from "./equipment.js?v=20261221-keyboard-phone";
+} from "./equipment.js?v=20261224-aim-trainer";
 
 const app = document.getElementById("app");
 const skipLink = document.querySelector(".skip-link");
@@ -86,6 +86,8 @@ const CHART_JS_URL = "https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd
 const CHART_JS_INTEGRITY = "sha384-vsrfeLOOY6KuIYKDlmVH5UiBmgIdB1oEf7p01YgWHuqmOHfZr374+odEv96n9tNC";
 let chartJsLoad = null;
 let renderGeneration = 0;
+let aimTrainer = null;
+let leaveAimTrainer = null;
 
 /* ---------- utilities ---------- */
 
@@ -4225,6 +4227,10 @@ function loadChartJs() {
 async function ensureRouteData(parts, params) {
   const route = parts[0] || "board";
   const loads = [];
+  if (route === "aimassist") {
+    aimTrainer = await import("./aim-trainer.js?v=20261224-aim-trainer");
+    return;
+  }
   if (route !== "activity" && route !== "audit" && route !== "effectiveness") loads.push(loadHistoryData());
   if (["board", "players", "player", "compare"].includes(route)) {
     loads.push(loadCountersData());
@@ -4258,6 +4264,8 @@ async function render() {
   const samePage = document.body.dataset.route === (routeState.parts[0] || "board");
   const focus = samePage ? captureFocus() : null;
   destroyCharts();
+  leaveAimTrainer?.();
+  leaveAimTrainer = null;
   for (const cleanup of floatingHeaderCleanups) {
     cleanup();
   }
@@ -4298,6 +4306,16 @@ async function render() {
   } else if (route === "effectiveness") {
     nav = "effectiveness";
     renderEffectiveness(parts[1]);
+  } else if (route === "aimassist") {
+    nav = "aimassist";
+    leaveAimTrainer = aimTrainer.mountAimTrainer(app, {
+      names: new Map(state.latest.members.map((member) => [member.discordId, member.displayName])),
+      profileHref: (discordId) => playerHref(discordId),
+      esc,
+      grant: params.get("login")
+    });
+    // The sign-in grant works once; keep it out of history and shared links.
+    if (params.has("login")) history.replaceState(null, "", "#/aimassist");
   } else {
     renderLeaderboard(state.meta.stats[0].key, params);
   }
