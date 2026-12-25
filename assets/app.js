@@ -4390,7 +4390,7 @@ async function boot() {
     return;
   }
 
-  document.getElementById("field-roster").textContent = `${state.latest.members.length} PLAYERS / ONE CLAN`;
+  document.getElementById("field-roster").textContent = `${state.latest.members.length} PLAYERS / ONE SNARKY BOT`;
   updateFooterAge();
 
   window.addEventListener("hashchange", render);
