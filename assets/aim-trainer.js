@@ -6,12 +6,12 @@
 
 import {
   DIFFICULTIES, DRILLS, LENGTHS, SIZES, SPEEDS, addRun, createRun, degreesPerCount, inchesPer360, matchingRuns, runRecord
-} from "./aim-drills.js?v=20261224-tab-links";
+} from "./aim-drills.js?v=20261225-miss-sound";
 import {
   discordName, dropPending, fetchBoards, fetchTicket, finishSignIn, keepPending, pendingRuns, postRun, problemText, signIn, signOut, signedInAs
-} from "./aim-leaderboard.js?v=20261224-tab-links";
-import { createScene } from "./aim-scene.js?v=20261224-tab-links";
-import { playEnd, playHit, playTick, previewSound, setSound, setVolume, startAudio } from "./aim-audio.js?v=20261224-tab-links";
+} from "./aim-leaderboard.js?v=20261225-miss-sound";
+import { createScene } from "./aim-scene.js?v=20261225-miss-sound";
+import { playEnd, playHit, playMiss, playTick, previewSound, setSound, setVolume, startAudio } from "./aim-audio.js?v=20261225-miss-sound";
 
 const STORAGE_KEY = "kdm-aim-trainer";
 const CUSTOM = "custom";
@@ -54,7 +54,7 @@ const averageLabel = (count) => (count === 1 ? "Last run" : `Last ${count} avera
 const mean = (values) => values.reduce((a, b) => a + b, 0) / values.length;
 const TICKET_FRESH = 10 * 60 * 1000;
 // Discord's own logo and "Blurple" button, unaltered as its branding guidelines ask.
-const DISCORD_LOGO = `<img src="assets/discord-logo.svg?v=20261224-tab-links" alt="Discord" width="110" height="16">`;
+const DISCORD_LOGO = `<img src="assets/discord-logo.svg?v=20261225-miss-sound" alt="Discord" width="110" height="16">`;
 const BOARD_ROWS = 10;
 const OWN_ROWS = 5;
 const RECENT = 10; // runs that make up "your average"
@@ -696,7 +696,9 @@ export function mountAimTrainer(app, { names, profileHref, esc, grant }) {
   on(document, "mousedown", (event) => {
     if (!run || event.button !== 0) return;
     held = true;
+    const { shots, hits } = run;
     run.click(aim);
+    if (run.shots > shots && run.hits === hits) playMiss();
   });
   on(document, "mouseup", (event) => {
     if (event.button === 0) held = false;

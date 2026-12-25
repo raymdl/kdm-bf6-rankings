@@ -47,11 +47,13 @@ const blow = (x, t, tau, g, f) => { add(x, unit(shape(even(tau * 7 * SR | 0, 1.1
 /** A dense, steady body of sound that swells for `rise` seconds, holds, and stops short. */
 const wall = (x, t, dur, g, rise, tilt) => { const n = (dur + .08) * SR | 0, m = filt(noise(n), 'lp', 45); add(x, unit(shape(even(n, tilt), v => min(1, .35 + .65 * v / rise) * (v < dur * .6 ? 1 : exp(-(v - dur * .6) / (dur * .22))))).map((v, i) => v * min(1.7, .75 + abs(m[i]) * 8)), t, g); };
 const crack = (x, t, lo, tau, g) => add(x, unit(shape(filt(noise(tau * 7 * SR | 0), 'hp', lo), v => min(1, v / .00015) * exp(-v / tau))), t, g);
+/** Cuts off what is above hz and takes `onset` seconds to come in, so a sound has no snap. */
+const soften = (x, hz, onset, q) => { x.set(filt(filt(x, 'lp', hz, q), 'lp', hz, q)); shape(x, t => t < onset ? sin(t / onset * PI / 2) ** 2 : 1); };
 /** name: [clip length s, loudness, what is in it]. hit = a hit that does not pop, pop = a pop, run = a pop that follows another hit too closely for the full sound. */
 const SOUNDS = {
   impact: {
     hit: [.16, -23, x => { blow(x, .0005, .013, 1, 560); thud(x, .001, 420, .012, .5, 110); }],
-    pop: [.3, -13, x => { blow(x, .0005, .007, .8, 1500); blow(x, r(.02, .023), .012, 1.1, 2600); blow(x, .046, .012, .5, 3400); wall(x, .018, .11, .5, .012, 1.35); ring(x, .022, 2350, .022, .25); }],
+    pop: [.24, -14.5, x => { blow(x, .0005, .016, 1, 900); thud(x, .001, 600, .02, .5, 90); wall(x, .006, .07, .3, .01, 1); soften(x, 2400, .004, .6); }],
     run: [.1, -22, x => { blow(x, .0005, .009, 1.1, 2500); ring(x, .0005, 2350, .009, .25); }]
   },
   steel: {
@@ -63,6 +65,10 @@ const SOUNDS = {
     hit: [.12, -23, x => { crack(x, .0005, 1900, .005, 1.2); knock(x, .0005, 950, 1.1, .010, .7); }],
     pop: [.2, -14.5, x => { crack(x, .0005, 2600, .004, 1); knock(x, .0005, 1300, 1.1, .007, .7); crack(x, .030, 3600, .007, 1.3); knock(x, .030, 2100, 1.1, .009, .8); }],
     run: [.1, -22, x => { crack(x, .0005, 3500, .006, 1.2); knock(x, .0005, 1900, 1.1, .008, .8); }]
+  },
+  // A click that hits nothing, the same with every hit sound: low and quiet, so it cannot pass for a pop.
+  miss: {
+    miss: [.14, -27, x => { thud(x, .001, 420, .012, 1, 90); knock(x, .001, 300, 1, .012, .6); x.set(filt(x, 'lp', 700)); }]
   }
 };
 
@@ -78,23 +84,22 @@ let output = null;
 let volume = 0.55;
 let sound = "impact";
 let lastHit = { at: -9, voice: null };
-const clips = new Map(); // sound name -> { hit, pop, run }: lists of AudioBuffers
+const clips = new Map(); // sound name -> { hit, pop, run }, or { miss }: lists of AudioBuffers
 
 /** Renders one set of sounds, a clip per turn of the event loop so no frame waits for more than one. */
 async function prepare(name) {
   if (clips.has(name)) return;
-  const set = { hit: [], pop: [], run: [] };
+  const set = {};
   clips.set(name, set);
   for (const [kind, [length, level, fill]] of Object.entries(SOUNDS[name])) {
+    set[kind] = [];
     // Several takes of each, so repeats do not sound mechanical.
     for (let take = 0; take < (kind === "run" ? 5 : 3); take += 1) {
       await new Promise((resolve) => setTimeout(resolve));
       seed(name + kind + take);
       const { ch } = mk(length, 0, (x) => {
         fill(x);
-        if (!DARK[kind]) return;
-        x.set(filt(filt(x, "lp", DARK[kind]), "lp", DARK[kind]));
-        shape(x, (t) => (t < ONSET ? sin((t / ONSET) * PI / 2) ** 2 : 1));
+        if (DARK[kind]) soften(x, DARK[kind], ONSET);
       }, level, 0.9);
       const buffer = new AudioBuffer({ length: ch[0].length, numberOfChannels: 1, sampleRate: SR });
       buffer.copyToChannel(ch[0], 0);
@@ -105,6 +110,7 @@ async function prepare(name) {
 
 export function setSound(name) {
   sound = SOUNDS[name] ? name : "impact";
+  prepare("miss");
   return prepare(sound);
 }
 
@@ -141,6 +147,17 @@ export function playHit(popped, at = context?.currentTime) {
   source.connect(gain).connect(output);
   source.start(at);
   lastHit = { at, voice: { source, gain } };
+}
+
+/** Leaves the last pop ringing. */
+export function playMiss() {
+  const takes = clips.get("miss")?.miss;
+  if (!context || !takes?.length) return;
+  const source = context.createBufferSource();
+  source.buffer = takes[Math.floor(Math.random() * takes.length)];
+  source.playbackRate.value = 1 + (Math.random() * 2 - 1) * 0.03;
+  source.connect(output);
+  source.start();
 }
 
 /** A plain soft note, unlike any hit sound. */
