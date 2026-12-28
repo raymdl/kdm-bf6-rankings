@@ -1,5 +1,5 @@
-import { shiftDate } from "./counter-math.js?v=20261227-low-delay";
-import { isSeasonRangeKey, seasonForRangeKey, seasonTargets } from "./seasons.js?v=20261227-low-delay";
+import { shiftDate } from "./counter-math.js?v=20261228-center-dot";
+import { isSeasonRangeKey, seasonForRangeKey, seasonTargets } from "./seasons.js?v=20261228-center-dot";
 
 export const RANGE_OPTIONS = [
   { key: "today", label: "Today" },

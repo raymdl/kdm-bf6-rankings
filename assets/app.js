@@ -1,4 +1,4 @@
-import { renderActivityView } from "./activity-view.js?v=20261227-low-delay";
+import { renderActivityView } from "./activity-view.js?v=20261228-center-dot";
 
 /* KDM BF6 Rankings — static SPA reading the generated JSON published by the
    kdm-discord-bot daily update. No build step; Chart.js from CDN.
@@ -7,10 +7,10 @@ import { renderActivityView } from "./activity-view.js?v=20261227-low-delay";
    literal path, so the app does not care whether they come from R2 or from this
    repository. */
 
-import { ROOT, addressFor, hashOf } from "./addresses.js?v=20261227-low-delay";
-import { checkForNewRelease, dataAge, dataFetchOptions, dataSourceStatus, dataUrl, initDataSource } from "./data-source.js?v=20261227-low-delay";
+import { ROOT, addressFor, hashOf } from "./addresses.js?v=20261228-center-dot";
+import { checkForNewRelease, dataAge, dataFetchOptions, dataSourceStatus, dataUrl, initDataSource } from "./data-source.js?v=20261228-center-dot";
 
-import { effectivenessDefinitions } from "./effectiveness.js?v=20261227-low-delay";
+import { effectivenessDefinitions } from "./effectiveness.js?v=20261228-center-dot";
 import {
   memberDailySeries,
   memberLatestCounters,
@@ -22,7 +22,7 @@ import {
   periodUnsupportedReason,
   resolveRange,
   validCounters
-} from "./period.js?v=20261227-low-delay";
+} from "./period.js?v=20261228-center-dot";
 import {
   CUSTOM_RANGE_RE,
   DEFAULT_RANGE,
@@ -36,9 +36,9 @@ import {
   resolveCareerWindow,
   validateCustomRange,
   viewRangeParams as serializedViewRangeParams
-} from "./view-state.js?v=20261227-low-delay";
-import { pairwiseOvertakeFlags } from "./overtakes.js?v=20261227-low-delay";
-import { isSeasonRangeKey, menuSeasons } from "./seasons.js?v=20261227-low-delay";
+} from "./view-state.js?v=20261228-center-dot";
+import { pairwiseOvertakeFlags } from "./overtakes.js?v=20261228-center-dot";
+import { isSeasonRangeKey, menuSeasons } from "./seasons.js?v=20261228-center-dot";
 import {
   EQUIPMENT_FIELDS,
   MIN_RANKED_SPAWNS,
@@ -50,7 +50,7 @@ import {
   validEquipmentArtifact,
   validEquipmentCatalogue,
   validEquipmentMemberFile
-} from "./equipment.js?v=20261227-low-delay";
+} from "./equipment.js?v=20261228-center-dot";
 
 const app = document.getElementById("app");
 const skipLink = document.querySelector(".skip-link");
@@ -4253,7 +4253,7 @@ async function ensureRouteData(parts, params) {
   const route = parts[0] || "board";
   const loads = [];
   if (route === "aimassist") {
-    aimTrainer = await import("./aim-trainer.js?v=20261227-low-delay");
+    aimTrainer = await import("./aim-trainer.js?v=20261228-center-dot");
     return;
   }
   if (route !== "activity" && route !== "audit" && route !== "effectiveness") loads.push(loadHistoryData());
