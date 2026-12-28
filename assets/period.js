@@ -1,5 +1,5 @@
-import { shiftDate, ratio } from "./counter-math.js?v=20261225-miss-sound";
-import { isSeasonRangeKey, seasonForRangeKey, seasonTargets } from "./seasons.js?v=20261225-miss-sound";
+import { shiftDate, ratio } from "./counter-math.js?v=20261227-low-delay";
+import { isSeasonRangeKey, seasonForRangeKey, seasonTargets } from "./seasons.js?v=20261227-low-delay";
 
 /* KDM BF6 Rankings — pure Period calculation engine over data/counters.json.
    DOM-free and side-effect-free so it runs identically in the browser and in

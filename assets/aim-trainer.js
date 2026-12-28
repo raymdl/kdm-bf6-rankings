@@ -6,17 +6,17 @@
 
 import {
   DIFFICULTIES, DRILLS, LENGTHS, SIZES, SPEEDS, addRun, createRun, degreesPerCount, inchesPer360, matchingRuns, runRecord
-} from "./aim-drills.js?v=20261225-miss-sound";
+} from "./aim-drills.js?v=20261227-low-delay";
 import {
   discordName, dropPending, fetchBoards, fetchTicket, finishSignIn, keepPending, pendingRuns, postRun, problemText, signIn, signOut, signedInAs
-} from "./aim-leaderboard.js?v=20261225-miss-sound";
-import { createScene } from "./aim-scene.js?v=20261225-miss-sound";
-import { playEnd, playHit, playMiss, playTick, previewSound, setSound, setVolume, startAudio } from "./aim-audio.js?v=20261225-miss-sound";
+} from "./aim-leaderboard.js?v=20261227-low-delay";
+import { createScene } from "./aim-scene.js?v=20261227-low-delay";
+import { playEnd, playHit, playMiss, playTick, previewSound, setSound, setVolume, startAudio } from "./aim-audio.js?v=20261227-low-delay";
 
 const STORAGE_KEY = "kdm-aim-trainer";
 const CUSTOM = "custom";
 // size, speed and length are what Custom uses.
-const DEFAULTS = { drill: "moving", level: "intermediate", board: "kdm", size: "medium", speed: "medium", length: "1 min", dpi: 800, sens: 25, fov: 103, fullscreen: true, text: "medium", crosshair: "#ffffff", crossSize: 2, crossWidth: 2, orbs: "#ed6b2e", volume: 55, sound: "impact" };
+const DEFAULTS = { drill: "moving", level: "intermediate", board: "kdm", size: "medium", speed: "medium", length: "1 min", dpi: 800, sens: 25, fov: 103, fullscreen: true, text: "medium", crosshair: "#ffffff", crossSize: 2, crossWidth: 2, crossDot: false, orbs: "#ed6b2e", volume: 55, sound: "impact" };
 const DPI_RANGE = [100, 64000];
 // The scoreboard, countdown and key hints during a run, as a multiple of the small size.
 const TEXT_SIZES = { small: 1, medium: 1.5, large: 2.1 };
@@ -54,14 +54,14 @@ const averageLabel = (count) => (count === 1 ? "Last run" : `Last ${count} avera
 const mean = (values) => values.reduce((a, b) => a + b, 0) / values.length;
 const TICKET_FRESH = 10 * 60 * 1000;
 // Discord's own logo and "Blurple" button, unaltered as its branding guidelines ask.
-const DISCORD_LOGO = `<img src="assets/discord-logo.svg?v=20261225-miss-sound" alt="Discord" width="110" height="16">`;
+const DISCORD_LOGO = `<img src="assets/discord-logo.svg?v=20261227-low-delay" alt="Discord" width="110" height="16">`;
 const BOARD_ROWS = 10;
 const OWN_ROWS = 5;
 const RECENT = 10; // runs that make up "your average"
 const CHART_RUNS = 20;
 const PREVIEW_PITCH = 6;
 // In pixels, for the settings 1 to 5. All odd, so the middle is always the same pixel.
-const CROSSHAIR = { opening: 9, sizes: [15, 23, 33, 45, 61], widths: [1, 3, 5, 7, 9] };
+const CROSSHAIR = { opening: 9, dot: 3, sizes: [15, 23, 33, 45, 61], widths: [1, 3, 5, 7, 9] };
 // Seconds between Start and the countdown's first number: the browser covers the scoreboard with its "press Esc" message for about 4 seconds.
 const START_PAUSE = 1;
 // How long the preview goes on showing the crosshair after a change to it.
@@ -113,7 +113,7 @@ function pageHtml(settings) {
     <div class="trainer-frame">
       <div class="trainer-stage" id="trainer-stage">
         <canvas aria-label="Aim Assist arena"></canvas>
-        <div class="trainer-crosshair" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="trainer-crosshair" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
         <div class="trainer-hud" hidden>
           <div class="trainer-readout">
             <span><small>Time</small><b data-hud="time"></b></span>
@@ -162,8 +162,9 @@ function pageHtml(settings) {
       <div class="trainer-setting"><span>Colors</span>
         <label for="trainer-crosshair">${reset("crosshair", "Crosshair color")}Crosshair <input id="trainer-crosshair" data-setting="crosshair" type="color" value="${DEFAULTS.crosshair}"></label>
         <label for="trainer-orbs">${reset("orbs", "Orb color")}Orbs <input id="trainer-orbs" data-setting="orbs" type="color" value="${DEFAULTS.orbs}"></label></div>
-        <label class="trainer-setting" for="trainer-fullscreen"><span>Start in fullscreen</span>
-          <input id="trainer-fullscreen" data-setting="fullscreen" type="checkbox"${settings.fullscreen ? " checked" : ""}></label>
+      <div class="trainer-setting"><span><label for="trainer-fullscreen">Start in fullscreen</label></span>
+        <input id="trainer-fullscreen" data-setting="fullscreen" type="checkbox"${settings.fullscreen ? " checked" : ""}>
+        <label for="trainer-crossDot">Center dot <input id="trainer-crossDot" data-setting="crossDot" type="checkbox"${settings.crossDot ? " checked" : ""}></label></div>
       </div>
     </section>
     </div>`;
@@ -239,7 +240,7 @@ export function mountAimTrainer(app, { names, profileHref, esc, grant }) {
   }
 
   /**
-   * Four lines around an opening that is the same at any setting. Everything is worked out in the
+   * Four lines around an opening that is the same at any setting, and a dot in it if chosen. Everything is worked out in the
    * screen's own pixels, as a line that covers half of one looks dim and blurred.
    */
   function renderCrosshair() {
@@ -247,7 +248,7 @@ export function mountAimTrainer(app, { names, profileHref, esc, grant }) {
     const size = CROSSHAIR.sizes[settings.crossSize - 1];
     const thickness = CROSSHAIR.widths[settings.crossWidth - 1];
     const color = $("#trainer-crosshair").value;
-    const key = [box.left, box.top, box.width, box.height, devicePixelRatio, size, thickness, color].join();
+    const key = [box.left, box.top, box.width, box.height, devicePixelRatio, size, thickness, settings.crossDot, color].join();
     if (key === crosshairDrawn) return;
     crosshairDrawn = key;
     const odd = (length) => 2 * Math.round((length * devicePixelRatio - 1) / 2) + 1;
@@ -255,12 +256,15 @@ export function mountAimTrainer(app, { names, profileHref, esc, grant }) {
     const open = (odd(CROSSHAIR.opening) - width) / 2;
     const long = (odd(size) - odd(CROSSHAIR.opening)) / 2;
     const middle = (start, length) => Math.floor((start + length / 2) * devicePixelRatio + 0.01);
+    const dot = odd(CROSSHAIR.dot);
+    const inset = (width - dot) / 2;
     const x = middle(box.left, box.width) - (width - 1) / 2;
     const y = middle(box.top, box.height) - (width - 1) / 2;
     const cross = $(".trainer-crosshair");
     cross.style.color = color;
+    cross.lastElementChild.hidden = !settings.crossDot;
     cross.style.setProperty("--pixel", `${1 / devicePixelRatio}px`);
-    [[x, y - open - long, width, long], [x, y + width + open, width, long], [x - open - long, y, long, width], [x + width + open, y, long, width]]
+    [[x, y - open - long, width, long], [x, y + width + open, width, long], [x - open - long, y, long, width], [x + width + open, y, long, width], [x + inset, y + inset, dot, dot]]
       .forEach(([left, top, wide, high], index) => Object.assign(cross.children[index].style, {
         left: `${left / devicePixelRatio - box.left}px`, top: `${top / devicePixelRatio - box.top}px`,
         width: `${wide / devicePixelRatio}px`, height: `${high / devicePixelRatio}px`
@@ -658,7 +662,7 @@ export function mountAimTrainer(app, { names, profileHref, esc, grant }) {
     save();
     renderSettings();
     if (["size", "speed", "length"].includes(setting)) renderChoice();
-    if (["crossSize", "crossWidth", "crosshair"].includes(setting)) {
+    if (["crossSize", "crossWidth", "crossDot", "crosshair"].includes(setting)) {
       const { classList } = $(".trainer-crosshair");
       classList.add("shown");
       clearTimeout(crosshairTimer);

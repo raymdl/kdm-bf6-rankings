@@ -4152,7 +4152,7 @@ body[data-route="activity"] .feed { gap:6px; }
   transition:opacity .4s
 }
 .trainer-crosshair.shown,.trainer-playing .trainer-crosshair,
-.trainer-grid:has([for="trainer-crossSize"]:hover,[for="trainer-crossWidth"]:hover,[for="trainer-crosshair"]:hover) .trainer-crosshair {
+.trainer-grid:has([for="trainer-crossSize"]:hover,[for="trainer-crossWidth"]:hover,[for="trainer-crossDot"]:hover,[for="trainer-crosshair"]:hover) .trainer-crosshair {
   opacity:1;
   transition:none
 }
@@ -4167,6 +4167,9 @@ body[data-route="activity"] .feed { gap:6px; }
 }
 .trainer-crosshair i:nth-child(n+3) {
   box-shadow:0 var(--pixel) rgba(0,0,0,.65),0 calc(-1*var(--pixel)) rgba(0,0,0,.65)
+}
+.trainer-crosshair i:last-child {
+  box-shadow:0 0 0 var(--pixel) rgba(0,0,0,.65)
 }
 .trainer-result {
   position:absolute;
@@ -4388,11 +4391,15 @@ body:not([data-route="audit"]) .trainer-side .table-wrap :is(th,td):last-child:n
 .trainer-setting input[type="range"] {
   width:120px
 }
-/* In line with the start of the sliders above, which with their number take 164px. */
 .trainer-setting input[type="checkbox"] {
   width:16px;
   height:16px;
-  margin:0 148px 0 0
+  margin:0
+}
+/* The rest of the 164px that the sliders above take with their number, so the box before it lines up with them. */
+.trainer-setting>label[for="trainer-crossDot"] {
+  justify-content:flex-end;
+  width:136px
 }
 .trainer-setting input[type="color"] {
   width:44px;
@@ -4524,6 +4531,7 @@ body:not([data-route="audit"]) .trainer-side .table-wrap :is(th,td):last-child:n
 }
 .trainer-playing .trainer-stage {
   position:fixed;
+  z-index:1; /* over the leaderboard's sticky header */
   inset:0;
   width:auto;
   height:auto
