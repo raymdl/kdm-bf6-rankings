@@ -97,7 +97,9 @@ function program(gl, vertex, fragment) {
 
 /** Returns null where the browser has no WebGL2. */
 export function createScene(canvas) {
-  const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, powerPreference: "high-performance" });
+  // desynchronized: Chrome shows frames sooner, so an orb is closer to where it is drawn when a click
+  // is judged. It then draws straight onto what is on screen, which flickers unless the buffer is kept.
+  const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, powerPreference: "high-performance", desynchronized: true, preserveDrawingBuffer: true });
   if (!gl) return null;
   let field;
   let ball;

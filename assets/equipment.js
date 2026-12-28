@@ -1,4 +1,4 @@
-import { ratio } from "./counter-math.js?v=20261225-miss-sound";
+import { ratio } from "./counter-math.js?v=20261227-low-delay";
 
 /* Sparse equipment counters shared by the profile and equipment leaderboard.
    A missing snapshot is different from an unchanged value: callers need that
