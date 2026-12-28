@@ -3,7 +3,7 @@
    then shows the folder in the address bar, so a copied link carries the preview.
    What is after the # still says exactly what to open. */
 
-import { parseHashRoute } from "./view-state.js?v=20261227-low-delay";
+import { parseHashRoute } from "./view-state.js?v=20261228-center-dot";
 
 /** The site's own folder, wherever it is hosted. */
 export const ROOT = new URL("../", import.meta.url).href;

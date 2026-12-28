@@ -1,7 +1,7 @@
 /* The aim trainer's side of the leaderboard Worker (leaderboard-worker/):
    Discord sign-in, run tickets, posting and reading boards. */
 
-import { DRILLS } from "./aim-drills.js?v=20261227-low-delay";
+import { DRILLS } from "./aim-drills.js?v=20261228-center-dot";
 
 const LOCAL = location.hostname === "localhost";
 const API = LOCAL ? "http://localhost:8787" : "https://kdm-aim-leaderboard.kdm-analytics.workers.dev";
